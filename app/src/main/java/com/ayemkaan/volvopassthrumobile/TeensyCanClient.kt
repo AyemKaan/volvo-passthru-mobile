@@ -490,4 +490,46 @@ class TeensyCanClient(
         }
         return cleared.toList()
     }
+
+    fun readVinObd(timeoutMs: Long = 350): String? {
+        val req = byteArrayOf(0x02, 0x09, 0x02, 0, 0, 0, 0, 0)
+        val modes = listOf(Triple(true, 0x18DB33F1L, true), Triple(false, 0x7DFL, false), Triple(false, 0x7E0L, false))
+        for ((ext, txId, is29) in modes) {
+            drainRx(1)
+            if (!txFrame(1, ext, txId, req)) continue
+            val vinBytes = ArrayList<Byte>()
+            var txFcSent = false
+            var lockedRxId = -1L
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (true) {
+                val rem = deadline - System.currentTimeMillis()
+                if (rem <= 0) break
+                val f = rxFrames.poll(rem, TimeUnit.MILLISECONDS) ?: break
+                if (f.bus != 1 || f.data.size < 4) continue
+                val idOk = if (is29) (f.id and 0xFFFF0000L) == 0x18DA0000L else f.id == 0x7E8L
+                if (!idOk) continue
+                val pci = f.data[0].toInt() and 0xFF
+                val ft = pci and 0xF0
+                if (ft == 0x10 && f.data.size >= 8 && (f.data[2].toInt() and 0xFF) == 0x49 && (f.data[3].toInt() and 0xFF) == 0x02) {
+                    lockedRxId = f.id
+                    vinBytes.clear()
+                    for (i in 5 until f.data.size) vinBytes.add(f.data[i])
+                    if (!txFcSent) {
+                        val fcId = if (is29) 0x18DA10F1L else 0x7E0L
+                        txFrame(1, ext, fcId, byteArrayOf(0x30, 0x00, 0x00, 0, 0, 0, 0, 0))
+                        txFcSent = true
+                    }
+                } else if (ft == 0x20 && f.id == lockedRxId) {
+                    for (i in 1 until f.data.size) vinBytes.add(f.data[i])
+                    if (vinBytes.size >= 17) {
+                        val vin = String(vinBytes.take(17).toByteArray(), Charsets.US_ASCII)
+                            .trim { it <= ' ' || it == '\u0000' }
+                        if (vin.length == 17 && vin.all { it.isLetterOrDigit() }) return vin
+                        break
+                    }
+                }
+            }
+        }
+        return null
+    }
 }
