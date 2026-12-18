@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PJRC Teensy 4.0 USB Serial (CDC/ACM): VID 0x16C0 (5824), PID 0x0483 (1155) -->
+    <usb-device vendor-id="5824" product-id="1155" />
+    <!-- PJRC Teensy Serial+Keyboard+Mouse+Joystick: PID 0x0486 (1158) -->
+    <usb-device vendor-id="5824" product-id="1158" />
+    <!-- Generic Teensy fallback by vendor -->
+    <usb-device vendor-id="5824" />
+</resources>
