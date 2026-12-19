@@ -17,6 +17,7 @@ class LocalDiagHttpServer(
     private val port: Int = 8090,
     private val getClient: () -> TeensyCanClient?,
     private val ensureConnected: () -> Pair<Boolean, String>,
+    private val disconnectClient: () -> Unit,
     private val getDeviceName: () -> String?
 ) {
     private var serverSocket: ServerSocket? = null
@@ -25,20 +26,66 @@ class LocalDiagHttpServer(
     private var running = false
     private var cachedHtml: ByteArray? = null
 
-    private val writeBlockedEndpoints = setOf(
-        "sbl_write",
-        "sbl_fix_checksums",
-        "sbl_import_file",
-        "write_p1_carconfig",
-        "write_coding",
-        "write_vin",
-        "write_ima",
-        "immo_operation",
-        "cem_p1_patch_external",
-        "cem_cracker_start",
-        "actuator",
-        "service_routine"
+    private val dtcCatalog = mapOf(
+        // Diesel tuning / EDC16C34 OBD-II codes
+        "P0234" to Pair("Turbo aşırı basınç (Overboost)", "Turbocharger overboost condition"),
+        "P0299" to Pair("Turbo düşük basınç (Underboost)", "Turbocharger underboost condition"),
+        "P0235" to Pair("Turbo basınç (MAP) sensörü devre arızası", "Boost pressure (MAP) sensor circuit"),
+        "P0236" to Pair("Turbo basınç sensörü aralık/performans", "Boost pressure sensor range/performance"),
+        "P0237" to Pair("Turbo basınç sensörü sinyal düşük", "Boost pressure sensor signal low"),
+        "P0238" to Pair("Turbo basınç sensörü sinyal yüksek", "Boost pressure sensor signal high"),
+        "P0087" to Pair("Yakıt rail basıncı çok düşük", "Fuel rail/system pressure too low"),
+        "P0088" to Pair("Yakıt rail basıncı çok yüksek", "Fuel rail/system pressure too high"),
+        "P0093" to Pair("Yakıt sistemi büyük sızıntı algılandı", "Fuel system leak detected (large)"),
+        "P0101" to Pair("MAF hava akış sensörü aralık/performans", "MAF sensor range/performance"),
+        "P0102" to Pair("MAF hava akış sensörü sinyal düşük", "MAF sensor signal low"),
+        "P0103" to Pair("MAF hava akış sensörü sinyal yüksek", "MAF sensor signal high"),
+        "P0113" to Pair("Emme havası sıcaklık (IAT) sensörü yüksek", "Intake air temp (IAT) sensor high"),
+        "P0118" to Pair("Motor su sıcaklığı (ECT) sensörü yüksek", "Engine coolant temp (ECT) sensor high"),
+        "P0191" to Pair("Rail basınç sensörü aralık/performans", "Fuel rail pressure sensor range/perf"),
+        "P0192" to Pair("Rail basınç sensörü sinyal düşük", "Fuel rail pressure sensor signal low"),
+        "P0193" to Pair("Rail basınç sensörü sinyal yüksek", "Fuel rail pressure sensor signal high"),
+        "P0401" to Pair("EGR akışı yetersiz", "EGR insufficient flow detected"),
+        "P0404" to Pair("EGR valfi aralık/performans", "EGR circuit range/performance"),
+        "P0405" to Pair("EGR sensör A sinyali düşük", "EGR sensor A circuit low"),
+        "P0406" to Pair("EGR sensör A sinyali yüksek", "EGR sensor A circuit high"),
+        "P0489" to Pair("EGR kontrol devresi düşük", "EGR control circuit low"),
+        "P0490" to Pair("EGR kontrol devresi yüksek", "EGR control circuit high"),
+        "P2002" to Pair("DPF verimliliği eşiğin altında", "DPF efficiency below threshold"),
+        "P242F" to Pair("DPF kül birikimi / tıkanma", "DPF restriction - ash accumulation"),
+        "P2452" to Pair("DPF fark basınç sensörü devresi", "DPF differential pressure sensor circuit"),
+        "P2453" to Pair("DPF fark basınç sensörü aralık/performans", "DPF differential pressure range/perf"),
+        "P2563" to Pair("Turbo VNT/wastegate konum sensörü", "Turbo boost control position sensor"),
+        "P2263" to Pair("Turbo basınç kontrol sistemi performansı", "Turbo boost system performance"),
+        // Common Volvo P1 codes
+        "CEM-3A00" to Pair("ECM yazılımı - hatalı sinyal (modifiye ECU)", "ECM software - faulty signal (tuned ECU)"),
+        "CEM-4F33" to Pair("Akü sıcaklığı - hatalı sinyal", "Battery temperature - faulty signal"),
+        "CEM-8A09" to Pair("Sağ kısa far - hatalı sinyal", "Right low beam lamp - faulty signal"),
+        "CEM-8A11" to Pair("Sol kısa far - hatalı sinyal", "Left low beam lamp - faulty signal"),
+        "CEM-8C11" to Pair("Ön sis anahtarı - sinyal düşük", "Front fog lamp switch - signal too low"),
+        "CEM-8C20" to Pair("Arka sis lambası - hatalı sinyal", "Rear fog lamp - faulty signal"),
+        "CEM-8E01" to Pair("Geri vites lambası - sinyal düşük", "Reversing light - signal too low"),
+        "CEM-8F33" to Pair("Sağ sinyal lambası - hatalı sinyal", "Right turn signal lamp - faulty signal"),
+        "CEM-8F37" to Pair("Sol sinyal lambası - hatalı sinyal", "Left turn signal lamp - faulty signal"),
+        "ADM-0004" to Pair("DPF katkı (Eolys) deposu çok düşük", "Additive tank level too low"),
+        "ADM-0005" to Pair("DPF katkı (Eolys) deposu düşük", "Additive tank level low"),
+        "ADM-000B" to Pair("Yakıt seviyesi - hatalı sinyal", "Fuel level - faulty signal"),
+        "SWM-0033" to Pair("Silecek kolu - hatalı sinyal", "Windshield wiper lever - faulty signal"),
+        "DDM-6D0D" to Pair("Sürücü kapısı modülü uyarısı", "Driver door module fault")
     )
+
+    private fun describeDtc(code: String): Pair<String, String> {
+        dtcCatalog[code]?.let { return it }
+        if (code.length == 5 && code[0] in listOf('P', 'C', 'B', 'U')) {
+            return when (code[0]) {
+                'P' -> Pair("OBD-II Motor/Şanzıman kodu ($code)", "OBD-II powertrain fault ($code)")
+                'C' -> Pair("OBD-II Şasi/ABS kodu ($code)", "OBD-II chassis fault ($code)")
+                'B' -> Pair("OBD-II Gövde kodu ($code)", "OBD-II body fault ($code)")
+                else -> Pair("OBD-II CAN/Ağ iletişim kodu ($code)", "OBD-II network/CAN fault ($code)")
+            }
+        }
+        return Pair("Volvo arıza kodu ($code)", "Volvo diagnostic trouble code ($code)")
+    }
 
     fun start() {
         if (running) return
@@ -126,7 +173,7 @@ class LocalDiagHttpServer(
                         val html = cachedHtml ?: context.assets.open("index.html").use { s -> s.readBytes() }
                         sendResponse(out, "200 OK", "text/html; charset=utf-8", html)
                     }
-                    method == "POST" && rawPath.startsWith("/api/") -> {
+                    (method == "GET" || method == "POST") && rawPath.startsWith("/api/") -> {
                         val endpoint = rawPath.removePrefix("/api/")
                         val json = dispatchApi(endpoint, bodyText)
                         sendResponse(out, "200 OK", "application/json; charset=utf-8", json.toByteArray(Charsets.UTF_8))
@@ -171,42 +218,38 @@ class LocalDiagHttpServer(
     private fun dispatchApi(endpoint: String, body: String): String {
         val req = parseJson(body)
 
-        if (endpoint in writeBlockedEndpoints) {
-            return JSONObject()
-                .put("success", false)
-                .put("error", "Flash/write operations are disabled on mobile for safety. Please use the Windows desktop version.")
-                .toString()
-        }
-
         return when (endpoint) {
-            "list_devices" -> {
-                val devs = JSONArray()
-                val name = getDeviceName()
-                if (name != null) {
-                    devs.put(
-                        JSONObject()
-                            .put("id", "teensy4_usb_otg")
-                            .put("name", name)
-                            .put("vendor", "USB OTG Dual-CAN")
-                    )
-                }
-                JSONObject().put("success", true).put("devices", devs).toString()
+            "status" -> {
+                val c = getClient()
+                val connected = (c != null && c.isRunning)
+                val vb = if (connected) try { c?.readVbattVolts() } catch (_: Exception) { null } else null
+                JSONObject()
+                    .put("success", true)
+                    .put("connected", connected)
+                    .put("deviceName", getDeviceName() ?: JSONObject.NULL)
+                    .put("voltage", vb ?: 0.0)
+                    .put("hasMsCan", connected)
+                    .toString()
+            }
+
+            "disconnect" -> {
+                disconnectClient()
+                JSONObject().put("success", true).put("connected", false).toString()
             }
 
             "connect" -> {
                 val (ok, msg) = ensureConnected()
                 if (!ok) {
-                    JSONObject().put("success", false).put("error", msg).toString()
+                    JSONObject().put("success", false).put("connected", false).put("error", msg).toString()
                 } else {
                     val vb = try { getClient()?.readVbattVolts() } catch (_: Exception) { null }
                     JSONObject()
                         .put("success", true)
+                        .put("connected", true)
                         .put("voltage", vb ?: 0.0)
+                        .put("deviceName", getDeviceName() ?: "Teensy 4.0 Dual-CAN")
                         .put("hasMsCan", true)
-                        .put("hsBaud", 500000)
-                        .put("msBaud", 125000)
-                        .put("baudRate", 500000)
-                        .put("message", "Teensy 4.0 Dual-CAN USB OTG Connected (HS 500k + MS 125k) · $msg")
+                        .put("message", msg)
                         .toString()
                 }
             }
@@ -216,10 +259,10 @@ class LocalDiagHttpServer(
                 if (c == null || !c.isRunning) {
                     return JSONObject()
                         .put("success", false)
-                        .put("error", "Teensy 4.0 USB OTG is not connected. Tap Connect first.")
+                        .put("error", "Teensy 4.0 USB OTG bağlı değil.")
                         .toString()
                 }
-                val modeStr = req.optString("mode", "full")
+                val modeStr = req.optString("mode", "tuning")
                 val fastMode = (modeStr == "tuning" || modeStr == "fast")
                 val t0 = System.currentTimeMillis()
                 val metricsMap = c.readObdMetrics(fastMode)
@@ -228,14 +271,6 @@ class LocalDiagHttpServer(
                 for ((k, v) in metricsMap) {
                     m.put(k, v ?: JSONObject.NULL)
                 }
-                m.put("boost_target", JSONObject.NULL)
-                m.put("fuel_temp", JSONObject.NULL)
-                m.put("dpf_soot", JSONObject.NULL)
-                m.put("dpf_diff_press", JSONObject.NULL)
-                m.put("dpf_temp", JSONObject.NULL)
-                m.put("trans_temp", JSONObject.NULL)
-                m.put("gear_engaged", JSONObject.NULL)
-
                 JSONObject()
                     .put("success", true)
                     .put("mode", if (fastMode) "tuning" else "full")
@@ -249,7 +284,7 @@ class LocalDiagHttpServer(
                 if (c == null || !c.isRunning) {
                     return JSONObject()
                         .put("success", false)
-                        .put("error", "Teensy 4.0 USB OTG is not connected.")
+                        .put("error", "Teensy 4.0 USB OTG bağlı değil.")
                         .toString()
                 }
                 val res = c.scanAllDtcs()
@@ -257,14 +292,13 @@ class LocalDiagHttpServer(
                 for (mod in res.respondedModules) mods.put(mod)
                 val dtcsArr = JSONArray()
                 for ((code, mod) in res.dtcs) {
-                    val desc = "Diagnostic trouble code ($code)"
+                    val (descTr, descEn) = describeDtc(code)
                     dtcsArr.put(
                         JSONObject()
                             .put("code", code)
                             .put("module", mod)
-                            .put("desc", desc)
-                            .put("descTr", desc)
-                            .put("descEn", desc)
+                            .put("descTr", descTr)
+                            .put("descEn", descEn)
                     )
                 }
                 JSONObject()
@@ -279,7 +313,7 @@ class LocalDiagHttpServer(
                 if (c == null || !c.isRunning) {
                     return JSONObject()
                         .put("success", false)
-                        .put("error", "Teensy 4.0 USB OTG is not connected.")
+                        .put("error", "Teensy 4.0 USB OTG bağlı değil.")
                         .toString()
                 }
                 val cleared = c.clearAllDtcs()
@@ -292,66 +326,9 @@ class LocalDiagHttpServer(
                     .toString()
             }
 
-            "auto_detect", "read_vin" -> {
-                val c = getClient()
-                if (c == null || !c.isRunning) {
-                    return JSONObject()
-                        .put("success", false)
-                        .put("error", "Teensy 4.0 USB OTG is not connected.")
-                        .toString()
-                }
-                val vin = c.readVinObd()
-                val vb = try { c.readVbattVolts() } catch (_: Exception) { null }
-                val out = JSONObject()
-                    .put("success", true)
-                    .put("platform", "P1")
-                    .put("voltage", vb ?: 0.0)
-                if (vin != null) {
-                    out.put("vin", vin)
-                } else {
-                    out.put("vin", "")
-                    if (endpoint == "read_vin") {
-                        out.put("error", "VIN could not be read via OBD-II Mode 09 PID 02.")
-                    }
-                }
-                out.toString()
-            }
-
-            "terminal_send" -> {
-                val c = getClient()
-                if (c == null || !c.isRunning) {
-                    return JSONObject()
-                        .put("success", false)
-                        .put("error", "Teensy 4.0 USB OTG is not connected.")
-                        .toString()
-                }
-                val cmd = req.optString("cmd", req.optString("command", "")).trim()
-                if (cmd.isEmpty()) {
-                    return JSONObject().put("success", false).put("error", "Empty command").toString()
-                }
-                val resp = c.sendCommand(cmd, 600) ?: "(timeout)"
-                JSONObject().put("success", true).put("response", resp).toString()
-            }
-
-            "sbl_list_backups" -> JSONObject().put("success", true).put("backups", JSONArray()).toString()
-
-            "service_reference" -> JSONObject()
-                .put("success", true)
-                .put("services", JSONArray())
-                .put("models", JSONArray())
-                .put("modules", JSONArray())
-                .put("qualifiers", JSONArray())
-                .put("total", 0)
-                .put("returned", 0)
-                .toString()
-
-            "cem_cracker_ports" -> JSONObject().put("success", true).put("ports", JSONArray()).toString()
-            "cem_cracker_status" -> JSONObject().put("success", true).put("running", false).toString()
-            "cem_cracker_stop" -> JSONObject().put("success", true).put("running", false).toString()
-
             else -> JSONObject()
                 .put("success", false)
-                .put("error", "Endpoint '$endpoint' is not supported in mobile USB OTG mode.")
+                .put("error", "Unsupported mobile endpoint: $endpoint")
                 .toString()
         }
     }

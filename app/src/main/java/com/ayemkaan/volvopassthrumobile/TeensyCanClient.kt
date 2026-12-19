@@ -5,6 +5,7 @@ import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 data class CanFrame(
     val bus: Int,
@@ -35,6 +36,14 @@ class TeensyCanClient(
 
     @Volatile
     private var lastObdMode: Int = -1 // 0=29-bit 0x18DB33F1, 1=0x7DF, 2=0x7E0
+
+    // Slow PID background caches (refreshed round-robin every 10th cycle in fast mode)
+    @Volatile private var cachedCoolant: Int? = null
+    @Volatile private var cachedBaro: Int = 1010
+    @Volatile private var cachedBatt: Double? = null
+    @Volatile private var cachedEgr: Double? = null
+    @Volatile private var cachedLoad: Double? = null
+    private var pollCounter: Int = 0
 
     val isRunning: Boolean
         get() = running
@@ -182,6 +191,7 @@ class TeensyCanClient(
         sendCommand("PTX_ADD 0 1 1 000FFFFE 4000 8 D800000000000000", 300)
         sendCommand("PTX_ADD 1 2 1 000FFFFE 4000 8 D800000000000000", 300)
         lastObdMode = -1
+        pollCounter = 0
         return Pair(hs.startsWith("OK") && ms.startsWith("OK"), pong)
     }
 
@@ -189,7 +199,7 @@ class TeensyCanClient(
         val resp = sendCommand("VBATT", 300) ?: return null
         if (!resp.startsWith("OK VBATT ")) return null
         val mv = resp.removePrefix("OK VBATT ").trim().toIntOrNull() ?: return null
-        return if (mv > 0) mv / 1000.0 else null
+        return if (mv > 0) (mv / 100.0).roundToInt() / 10.0 else null
     }
 
     private fun bytesToHexNoSpaces(data: ByteArray): String {
@@ -261,70 +271,193 @@ class TeensyCanClient(
         }
     }
 
+    private fun round1(v: Double): Double = (v * 10.0).roundToInt() / 10.0
+    private fun round2(v: Double): Double = (v * 100.0).roundToInt() / 100.0
+
     fun readObdMetrics(fastMode: Boolean): Map<String, Any?> {
         val out = linkedMapOf<String, Any?>()
+        pollCounter++
+
+        // Core fast tuning PIDs (polled every cycle)
         val rpmRx = queryObdPid(0x0C)
-        out["rpm"] = if (rpmRx != null && rpmRx.size >= 5) (((rpmRx[3].toInt() and 0xFF) * 256) + (rpmRx[4].toInt() and 0xFF)) / 4 else null
+        val rpm = if (rpmRx != null && rpmRx.size >= 5) {
+            (((rpmRx[3].toInt() and 0xFF) * 256) + (rpmRx[4].toInt() and 0xFF)) / 4
+        } else null
+        out["rpm"] = rpm
 
         val spdRx = queryObdPid(0x0D)
         out["speed_kmh"] = if (spdRx != null && spdRx.size >= 4) (spdRx[3].toInt() and 0xFF) else null
 
         val bstRx = queryObdPid(0x0B)
-        out["boost_actual"] = if (bstRx != null && bstRx.size >= 4) (bstRx[3].toInt() and 0xFF) * 10 else null
+        val boostAbs = if (bstRx != null && bstRx.size >= 4) (bstRx[3].toInt() and 0xFF) * 10 else null
+        out["boost_abs_mbar"] = boostAbs
+        out["boost_actual"] = boostAbs
 
         val railRx = queryObdPid(0x23)
-        out["rail_pressure"] = if (railRx != null && railRx.size >= 5) {
-            val v = (((railRx[3].toInt() and 0xFF) * 256) + (railRx[4].toInt() and 0xFF)) * 0.1
-            String.format(Locale.US, "%.1f", v).toDouble()
+        val railBar = if (railRx != null && railRx.size >= 5) {
+            round1((((railRx[3].toInt() and 0xFF) * 256) + (railRx[4].toInt() and 0xFF)) * 0.1)
         } else null
+        out["rail_bar"] = railBar
+        out["rail_pressure"] = railBar
 
         val mafRx = queryObdPid(0x10)
-        out["maf_gps"] = if (mafRx != null && mafRx.size >= 5) {
-            val v = (((mafRx[3].toInt() and 0xFF) * 256) + (mafRx[4].toInt() and 0xFF)) / 100.0
-            String.format(Locale.US, "%.2f", v).toDouble()
+        val mafGps = if (mafRx != null && mafRx.size >= 5) {
+            round2((((mafRx[3].toInt() and 0xFF) * 256) + (mafRx[4].toInt() and 0xFF)) / 100.0)
         } else null
+        out["maf_gps"] = mafGps
 
+        // Pedal position: try PID 0x49 (APP D), fallback to 0x11 (Throttle) so EDC16C34 always reports %
         val pedRx = queryObdPid(0x49)
-        out["pedal_pos"] = if (pedRx != null && pedRx.size >= 4) {
-            val v = (pedRx[3].toInt() and 0xFF) * 100.0 / 255.0
-            String.format(Locale.US, "%.1f", v).toDouble()
+        var pedal: Double? = if (pedRx != null && pedRx.size >= 4) {
+            round1((pedRx[3].toInt() and 0xFF) * 100.0 / 255.0)
         } else null
+        if (pedal == null) {
+            val thrFallback = queryObdPid(0x11)
+            if (thrFallback != null && thrFallback.size >= 4) {
+                pedal = round1((thrFallback[3].toInt() and 0xFF) * 100.0 / 255.0)
+            }
+        }
+        out["pedal_pos"] = pedal
 
         val iatRx = queryObdPid(0x0F)
         out["intake_temp"] = if (iatRx != null && iatRx.size >= 4) (iatRx[3].toInt() and 0xFF) - 40 else null
 
-        if (!fastMode) {
+        // Slow PIDs: all in full mode, or 1 round-robin every 10th cycle in fast mode
+        val refreshCoolant = !fastMode || (pollCounter % 50 == 1)
+        val refreshBaro = !fastMode || (pollCounter % 50 == 11)
+        val refreshBatt = !fastMode || (pollCounter % 50 == 21)
+        val refreshEgr = !fastMode || (pollCounter % 50 == 31)
+        val refreshLoad = !fastMode || (pollCounter % 50 == 41)
+
+        if (refreshCoolant) {
             val ectRx = queryObdPid(0x05)
-            out["coolant_temp"] = if (ectRx != null && ectRx.size >= 4) (ectRx[3].toInt() and 0xFF) - 40 else null
-
-            val ambRx = queryObdPid(0x46)
-            out["ambient_temp"] = if (ambRx != null && ambRx.size >= 4) (ambRx[3].toInt() and 0xFF) - 40 else null
-
-            val batRx = queryObdPid(0x42)
-            out["battery_voltage"] = if (batRx != null && batRx.size >= 5) {
-                val v = (((batRx[3].toInt() and 0xFF) * 256) + (batRx[4].toInt() and 0xFF)) / 1000.0
-                String.format(Locale.US, "%.1f", v).toDouble()
-            } else null
-
-            val loadRx = queryObdPid(0x04)
-            out["engine_load"] = if (loadRx != null && loadRx.size >= 4) {
-                val v = (loadRx[3].toInt() and 0xFF) * 100.0 / 255.0
-                String.format(Locale.US, "%.1f", v).toDouble()
-            } else null
-
-            val thrRx = queryObdPid(0x11)
-            out["throttle_pos"] = if (thrRx != null && thrRx.size >= 4) {
-                val v = (thrRx[3].toInt() and 0xFF) * 100.0 / 255.0
-                String.format(Locale.US, "%.1f", v).toDouble()
-            } else null
-        } else {
-            out["coolant_temp"] = null
-            out["ambient_temp"] = null
-            out["battery_voltage"] = null
-            out["engine_load"] = null
-            out["throttle_pos"] = null
+            if (ectRx != null && ectRx.size >= 4) cachedCoolant = (ectRx[3].toInt() and 0xFF) - 40
         }
+        if (refreshBaro) {
+            val baroRx = queryObdPid(0x33)
+            if (baroRx != null && baroRx.size >= 4) {
+                val b = (baroRx[3].toInt() and 0xFF) * 10
+                if (b in 700..1150) cachedBaro = b
+            }
+        }
+        if (refreshBatt) {
+            val batRx = queryObdPid(0x42)
+            cachedBatt = if (batRx != null && batRx.size >= 5) {
+                round1((((batRx[3].toInt() and 0xFF) * 256) + (batRx[4].toInt() and 0xFF)) / 1000.0)
+            } else {
+                readVbattVolts() ?: cachedBatt
+            }
+        }
+        if (refreshEgr) {
+            val egrRx = queryObdPid(0x2C)
+            if (egrRx != null && egrRx.size >= 4) {
+                cachedEgr = round1((egrRx[3].toInt() and 0xFF) * 100.0 / 255.0)
+            }
+        }
+        if (refreshLoad) {
+            val loadRx = queryObdPid(0x04)
+            if (loadRx != null && loadRx.size >= 4) {
+                cachedLoad = round1((loadRx[3].toInt() and 0xFF) * 100.0 / 255.0)
+            }
+        }
+
+        out["coolant_temp"] = cachedCoolant
+        out["baro_mbar"] = cachedBaro
+        out["battery_voltage"] = cachedBatt
+        out["egr_pct"] = cachedEgr
+        out["engine_load"] = cachedLoad
+
+        // Derived diesel tuning metrics
+        out["boost_rel_bar"] = if (boostAbs != null) {
+            round2((boostAbs - cachedBaro) / 1000.0)
+        } else null
+
+        // 4-cylinder 4-stroke: mg/stroke = (g/s * 1000 * 60) / (rpm * 2) = (g/s * 30000) / rpm
+        out["maf_mg_str"] = if (mafGps != null && rpm != null && rpm > 200) {
+            round1((mafGps * 30000.0) / rpm)
+        } else null
+
         return out
+    }
+
+    private fun decodeObdDtcWord(b1: Int, b2: Int): String? {
+        if (b1 == 0 && b2 == 0) return null
+        val prefix = when ((b1 shr 6) and 0x03) {
+            0 -> 'P'
+            1 -> 'C'
+            2 -> 'B'
+            else -> 'U'
+        }
+        val d1 = (b1 shr 4) and 0x03
+        val d2 = b1 and 0x0F
+        val d3 = (b2 shr 4) and 0x0F
+        val d4 = b2 and 0x0F
+        return String.format(Locale.US, "%c%d%X%X%X", prefix, d1, d2, d3, d4)
+    }
+
+    private fun queryObdDtcMode(mode: Int, expectedResp: Int, out: MutableSet<Pair<String, String>>): Boolean {
+        val req = byteArrayOf(0x01, (mode and 0xFF).toByte(), 0, 0, 0, 0, 0, 0)
+        val targets = listOf(Triple(true, 0x18DB33F1L, true), Triple(false, 0x7DFL, false))
+        var anyResp = false
+        for ((ext, txId, is29) in targets) {
+            drainRx(1)
+            if (!txFrame(1, ext, txId, req)) continue
+            var receivingMulti = false
+            var lockedRxId = -1L
+            var expectedLen = 0
+            val payload = ArrayList<Int>()
+            var txFcSent = false
+            val deadline = System.currentTimeMillis() + 260
+            while (true) {
+                val rem = deadline - System.currentTimeMillis()
+                if (rem <= 0) break
+                val f = rxFrames.poll(rem, TimeUnit.MILLISECONDS) ?: break
+                if (f.bus != 1 || f.data.size < 3) continue
+                val idOk = if (is29) (f.id and 0xFFFF0000L) == 0x18DA0000L else f.id == 0x7E8L
+                if (!idOk) continue
+                val pci = f.data[0].toInt() and 0xFF
+                val ft = pci and 0xF0
+                if (!receivingMulti && ft == 0x00) {
+                    val sfLen = pci and 0x0F
+                    if (sfLen >= 2 && (f.data[1].toInt() and 0xFF) == expectedResp) {
+                        anyResp = true
+                        payload.clear()
+                        for (i in 1..sfLen.coerceAtMost(f.data.size - 1)) {
+                            payload.add(f.data[i].toInt() and 0xFF)
+                        }
+                        break
+                    }
+                } else if (!receivingMulti && ft == 0x10 && f.data.size >= 5) {
+                    if ((f.data[2].toInt() and 0xFF) == expectedResp) {
+                        anyResp = true
+                        receivingMulti = true
+                        lockedRxId = f.id
+                        expectedLen = ((pci and 0x0F) shl 8) or (f.data[1].toInt() and 0xFF)
+                        payload.clear()
+                        for (i in 2 until f.data.size) payload.add(f.data[i].toInt() and 0xFF)
+                        if (!txFcSent) {
+                            val fcId = if (is29) 0x18DA10F1L else 0x7E0L
+                            txFrame(1, ext, fcId, byteArrayOf(0x30, 0x00, 0x00, 0, 0, 0, 0, 0))
+                            txFcSent = true
+                        }
+                    }
+                } else if (receivingMulti && ft == 0x20 && f.id == lockedRxId) {
+                    for (i in 1 until f.data.size) payload.add(f.data[i].toInt() and 0xFF)
+                    if (payload.size >= expectedLen) break
+                }
+            }
+            if (payload.size >= 2) {
+                var idx = 2
+                while (idx + 1 < payload.size) {
+                    decodeObdDtcWord(payload[idx], payload[idx + 1])?.let { code ->
+                        out.add(Pair(code, "ECM"))
+                    }
+                    idx += 2
+                }
+                break
+            }
+        }
+        return anyResp
     }
 
     private fun sendReceiveD2(msCan: Boolean, ecuAddr: Int, serviceBytes: IntArray, timeoutMs: Long): ByteArray? {
@@ -429,11 +562,16 @@ class TeensyCanClient(
         val responded = linkedSetOf<String>()
         val dtcs = linkedSetOf<Pair<String, String>>()
 
-        // Wake D2 diagnostic session on both buses
+        // 1. OBD-II Mode 03 (Stored) & 07 (Pending) engine DTCs (catches tuning faults like P0234/P0299/P0087)
+        if (queryObdDtcMode(0x03, 0x43, dtcs)) responded.add("ECM")
+        if (queryObdDtcMode(0x07, 0x47, dtcs)) responded.add("ECM")
+
+        // 2. Wake D2 diagnostic session on both buses
         val keep = byteArrayOf(0xD8.toByte(), 0, 0, 0, 0, 0, 0, 0)
         txFrame(1, true, 0x000FFFFEL, keep)
         txFrame(2, true, 0x000FFFFEL, keep)
 
+        // 3. Scan all 16 Volvo P1 D2 modules (HS-CAN + MS-CAN)
         for (t in P1_D2_TARGETS) {
             val r11 = sendReceiveD2(t.msCan, t.nodeId, intArrayOf(0xAE, 0x11), 210)
             if (r11 != null && r11.size >= 2) {
@@ -475,6 +613,7 @@ class TeensyCanClient(
         val obd04 = byteArrayOf(0x01, 0x04, 0, 0, 0, 0, 0, 0)
         txFrame(1, true, 0x18DB33F1L, obd04)
         txFrame(1, false, 0x7DFL, obd04)
+        cleared.add("ECM")
         Thread.sleep(100)
 
         for (t in P1_D2_TARGETS) {

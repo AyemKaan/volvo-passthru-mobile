@@ -21,12 +21,14 @@ import androidx.core.content.FileProvider
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
     private val actionUsbPerm = "com.ayemkaan.volvopassthrumobile.USB_PERMISSION"
     private val connLock = Any()
+    private val bgPool = Executors.newSingleThreadExecutor()
 
     private lateinit var usbManager: UsbManager
     private lateinit var webView: WebView
@@ -46,10 +48,14 @@ class MainActivity : AppCompatActivity() {
                     permGranted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     permLatch?.countDown()
                 }
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                    autoConnectAsync()
+                }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     closeClient()
+                    notifyWebUsbState()
                     runOnUiThread {
-                        Toast.makeText(this@MainActivity, "Teensy USB disconnected", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Teensy USB bağlantısı kesildi", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -66,6 +72,7 @@ class MainActivity : AppCompatActivity() {
 
         val filter = IntentFilter().apply {
             addAction(actionUsbPerm)
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -79,6 +86,7 @@ class MainActivity : AppCompatActivity() {
             port = 8090,
             getClient = { client },
             ensureConnected = { ensureTeensyConnected() },
+            disconnectClient = { closeClient() },
             getDeviceName = { findTeensyDeviceName() }
         )
         httpServer.start()
@@ -88,14 +96,27 @@ class MainActivity : AppCompatActivity() {
             domStorageEnabled = true
             useWideViewPort = true
             loadWithOverviewMode = false
-            builtInZoomControls = true
+            builtInZoomControls = false
             displayZoomControls = false
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
         webView.webChromeClient = WebChromeClient()
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                autoConnectAsync()
+            }
+        }
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.loadUrl("http://127.0.0.1:8090/")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            autoConnectAsync()
+        }
     }
 
     override fun onDestroy() {
@@ -103,15 +124,36 @@ class MainActivity : AppCompatActivity() {
         try { unregisterReceiver(usbReceiver) } catch (_: Exception) {}
         try { httpServer.stop() } catch (_: Exception) {}
         closeClient()
+        bgPool.shutdownNow()
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+    private fun autoConnectAsync() {
+        bgPool.execute {
+            val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
+            if (drivers.isEmpty()) {
+                notifyWebUsbState()
+                return@execute
+            }
+            val (ok, msg) = ensureTeensyConnected()
+            notifyWebUsbState()
+            if (ok) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Teensy otomatik bağlandı", Toast.LENGTH_SHORT).show()
+                }
+            } else if (!msg.contains("not found", ignoreCase = true)) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun notifyWebUsbState() {
+        runOnUiThread {
+            try {
+                webView.evaluateJavascript("window.onUsbStateChanged && window.onUsbStateChanged();", null)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -130,7 +172,7 @@ class MainActivity : AppCompatActivity() {
             }
             val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
             if (drivers.isEmpty()) {
-                return Pair(false, "Teensy 4.0 USB OTG device not found. Check the OTG cable.")
+                return Pair(false, "Teensy 4.0 USB OTG bulunamadı. Kabloyu kontrol edin.")
             }
             val driver = drivers.firstOrNull { it.device.vendorId == 0x16C0 } ?: drivers[0]
             val dev: UsbDevice = driver.device
@@ -144,13 +186,13 @@ class MainActivity : AppCompatActivity() {
                 usbManager.requestPermission(dev, pi)
                 val got = latch.await(12, TimeUnit.SECONDS)
                 permLatch = null
-                if (!got) return Pair(false, "USB permission request timed out.")
-                if (!permGranted) return Pair(false, "USB permission denied.")
+                if (!got) return Pair(false, "USB izin isteği zaman aşımına uğradı.")
+                if (!permGranted) return Pair(false, "USB izni reddedildi.")
             }
 
             return try {
                 val conn = usbManager.openDevice(dev)
-                    ?: return Pair(false, "USB openDevice failed.")
+                    ?: return Pair(false, "USB openDevice başarısız.")
                 val port = driver.ports[0]
                 port.open(conn)
                 val c = TeensyCanClient(port) { }
@@ -158,13 +200,13 @@ class MainActivity : AppCompatActivity() {
                 val (ok, info) = c.initDualCan()
                 if (!ok) {
                     c.close()
-                    Pair(false, "Teensy init failed: $info")
+                    Pair(false, "Teensy başlatma hatası: $info")
                 } else {
                     client = c
                     Pair(true, info)
                 }
             } catch (e: Exception) {
-                Pair(false, "USB error: ${e.message}")
+                Pair(false, "USB hatası: ${e.message}")
             }
         }
     }
@@ -194,9 +236,9 @@ class MainActivity : AppCompatActivity() {
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    startActivity(Intent.createChooser(intent, "Share CSV Log"))
+                    startActivity(Intent.createChooser(intent, "CSV Log Paylaş"))
                 } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "CSV save failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "CSV kaydetme hatası: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
