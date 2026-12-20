@@ -18,6 +18,9 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import com.hoho.android.usbserial.driver.CdcAcmSerialDriver
+import com.hoho.android.usbserial.driver.ProbeTable
+import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -127,10 +130,25 @@ class MainActivity : AppCompatActivity() {
         bgPool.shutdownNow()
     }
 
+    private fun findTeensyDriver(): UsbSerialDriver? {
+        val defaultDrivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
+        defaultDrivers.firstOrNull { it.device.vendorId == 0x16C0 }?.let { return it }
+
+        val customTable = ProbeTable().apply {
+            val pids = intArrayOf(0x0483, 0x0486, 0x0487, 0x0489, 0x048A)
+            for (pid in pids) {
+                addProduct(0x16C0, pid, CdcAcmSerialDriver::class.java)
+            }
+        }
+        val customDrivers = UsbSerialProber(customTable).findAllDrivers(usbManager)
+        customDrivers.firstOrNull { it.device.vendorId == 0x16C0 }?.let { return it }
+
+        return defaultDrivers.firstOrNull() ?: customDrivers.firstOrNull()
+    }
+
     private fun autoConnectAsync() {
         bgPool.execute {
-            val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-            if (drivers.isEmpty()) {
+            if (findTeensyDriver() == null) {
                 notifyWebUsbState()
                 return@execute
             }
@@ -140,7 +158,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(this@MainActivity, "Teensy otomatik bağlandı", Toast.LENGTH_SHORT).show()
                 }
-            } else if (!msg.contains("not found", ignoreCase = true)) {
+            } else if (!msg.contains("not found", ignoreCase = true) && !msg.contains("bulunamadı", ignoreCase = true)) {
                 runOnUiThread {
                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                 }
@@ -158,9 +176,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun findTeensyDeviceName(): String? {
-        val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-        if (drivers.isEmpty()) return null
-        val driver = drivers.firstOrNull { it.device.vendorId == 0x16C0 } ?: drivers[0]
+        val driver = findTeensyDriver() ?: return null
         val prod = driver.device.productName ?: "Teensy 4.0 Dual-CAN"
         return "$prod (VID:${String.format("%04X", driver.device.vendorId)})"
     }
@@ -170,20 +186,29 @@ class MainActivity : AppCompatActivity() {
             client?.let {
                 if (it.isRunning) return Pair(true, "Already connected")
             }
-            val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-            if (drivers.isEmpty()) {
-                return Pair(false, "Teensy 4.0 USB OTG bulunamadı. Kabloyu kontrol edin.")
-            }
-            val driver = drivers.firstOrNull { it.device.vendorId == 0x16C0 } ?: drivers[0]
+            val driver = findTeensyDriver()
+                ?: return Pair(false, "Teensy 4.0 USB OTG bulunamadı. Kabloyu kontrol edin.")
             val dev: UsbDevice = driver.device
 
             if (!usbManager.hasPermission(dev)) {
                 permGranted = false
                 val latch = CountDownLatch(1)
                 permLatch = latch
-                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-                val pi = PendingIntent.getBroadcast(this, 0, Intent(actionUsbPerm), flags)
-                usbManager.requestPermission(dev, pi)
+                val permIntent = Intent(actionUsbPerm).apply {
+                    setPackage(packageName)
+                }
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                try {
+                    val pi = PendingIntent.getBroadcast(this, 0, permIntent, flags)
+                    usbManager.requestPermission(dev, pi)
+                } catch (e: Exception) {
+                    permLatch = null
+                    return Pair(false, "USB izin isteği başlatılamadı: ${e.message}")
+                }
                 val got = latch.await(12, TimeUnit.SECONDS)
                 permLatch = null
                 if (!got) return Pair(false, "USB izin isteği zaman aşımına uğradı.")
