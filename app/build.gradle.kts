@@ -11,8 +11,8 @@ android {
         applicationId = "com.ayemkaan.volvopassthrumobile"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.1-BETA"
+        versionCode = 3
+        versionName = "2.0.2-BETA"
     }
 
     buildTypes {

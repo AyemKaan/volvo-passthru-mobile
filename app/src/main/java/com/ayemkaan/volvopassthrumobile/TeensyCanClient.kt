@@ -36,6 +36,10 @@ class TeensyCanClient(
 
     @Volatile
     private var lastObdMode: Int = -1 // 0=29-bit 0x18DB33F1, 1=0x7DF, 2=0x7E0
+    @Volatile
+    private var lockedObdMode: Int = -1
+    @Volatile
+    private var supportedPids: Set<Int>? = null
 
     // Slow PID background caches (refreshed round-robin every 10th cycle in fast mode)
     @Volatile private var cachedCoolant: Int? = null
@@ -191,6 +195,8 @@ class TeensyCanClient(
         sendCommand("PTX_ADD 0 1 1 000FFFFE 4000 8 D800000000000000", 300)
         sendCommand("PTX_ADD 1 2 1 000FFFFE 4000 8 D800000000000000", 300)
         lastObdMode = -1
+        lockedObdMode = -1
+        supportedPids = null
         pollCounter = 0
         return Pair(hs.startsWith("OK") && ms.startsWith("OK"), pong)
     }
@@ -228,8 +234,54 @@ class TeensyCanClient(
         }
     }
 
+    private fun parsePidMask(basePid: Int, rx: ByteArray, out: MutableSet<Int>) {
+        if (rx.size < 7) return
+        val mask = ((rx[3].toInt() and 0xFF) shl 24) or
+            ((rx[4].toInt() and 0xFF) shl 16) or
+            ((rx[5].toInt() and 0xFF) shl 8) or
+            (rx[6].toInt() and 0xFF)
+        for (bit in 0 until 32) {
+            if ((mask and (1 shl (31 - bit))) != 0) {
+                out.add(basePid + bit + 1)
+            }
+        }
+    }
+
+    private fun discoverSupportedPids() {
+        val payload00 = byteArrayOf(0x02, 0x01, 0x00, 0, 0, 0, 0, 0)
+        var rx00: ByteArray? = null
+        for (m in 0..2) {
+            tryObdMode(m, 0x00, payload00, 120)?.let {
+                lockedObdMode = m
+                lastObdMode = m
+                rx00 = it
+            }
+            if (rx00 != null) break
+        }
+        val first = rx00 ?: return
+        val found = mutableSetOf<Int>()
+        parsePidMask(0x00, first, found)
+        if (0x20 in found) {
+            queryObdPid(0x20, 120)?.let { parsePidMask(0x20, it, found) }
+        }
+        if (0x40 in found) {
+            queryObdPid(0x40, 120)?.let { parsePidMask(0x40, it, found) }
+        }
+        supportedPids = found
+        onLog("OBD supported PIDs (${found.size}): " + found.sorted().joinToString(",") { String.format(Locale.US, "0x%02X", it) })
+    }
+
+    private fun isPidSupported(pid: Int): Boolean {
+        val s = supportedPids ?: return true
+        return pid in s
+    }
+
     fun queryObdPid(pid: Int, timeoutMs: Long = 55): ByteArray? {
         val payload = byteArrayOf(0x02, 0x01, (pid and 0xFF).toByte(), 0, 0, 0, 0, 0)
+        val locked = lockedObdMode
+        if (locked in 0..2) {
+            return tryObdMode(locked, pid, payload, timeoutMs)
+        }
         val cached = lastObdMode
         if (cached in 0..2) {
             tryObdMode(cached, pid, payload, timeoutMs)?.let { return it }
@@ -276,42 +328,53 @@ class TeensyCanClient(
 
     fun readObdMetrics(fastMode: Boolean): Map<String, Any?> {
         val out = linkedMapOf<String, Any?>()
+        if (supportedPids == null) {
+            discoverSupportedPids()
+        }
         pollCounter++
 
-        // Core fast tuning PIDs (polled every cycle)
-        val rpmRx = queryObdPid(0x0C)
+        // Core fast tuning PIDs (only queried if supported by ECM)
+        val rpmRx = if (isPidSupported(0x0C)) queryObdPid(0x0C) else null
         val rpm = if (rpmRx != null && rpmRx.size >= 5) {
             (((rpmRx[3].toInt() and 0xFF) * 256) + (rpmRx[4].toInt() and 0xFF)) / 4
         } else null
         out["rpm"] = rpm
 
-        val spdRx = queryObdPid(0x0D)
+        val spdRx = if (isPidSupported(0x0D)) queryObdPid(0x0D) else null
         out["speed_kmh"] = if (spdRx != null && spdRx.size >= 4) (spdRx[3].toInt() and 0xFF) else null
 
-        val bstRx = queryObdPid(0x0B)
+        val bstRx = if (isPidSupported(0x0B)) queryObdPid(0x0B) else null
         val boostAbs = if (bstRx != null && bstRx.size >= 4) (bstRx[3].toInt() and 0xFF) * 10 else null
         out["boost_abs_mbar"] = boostAbs
         out["boost_actual"] = boostAbs
 
-        val railRx = queryObdPid(0x23)
+        // Auto-Baro capture when engine is off (rpm == 0) and PID 0x33 is unsupported
+        if (!isPidSupported(0x33) && rpm == 0 && boostAbs != null && boostAbs in 850..1080) {
+            cachedBaro = boostAbs
+        }
+
+        val railRx = if (isPidSupported(0x23)) queryObdPid(0x23) else null
         val railBar = if (railRx != null && railRx.size >= 5) {
             round1((((railRx[3].toInt() and 0xFF) * 256) + (railRx[4].toInt() and 0xFF)) * 0.1)
         } else null
         out["rail_bar"] = railBar
         out["rail_pressure"] = railBar
 
-        val mafRx = queryObdPid(0x10)
+        val mafRx = if (isPidSupported(0x10)) queryObdPid(0x10) else null
         val mafGps = if (mafRx != null && mafRx.size >= 5) {
             round2((((mafRx[3].toInt() and 0xFF) * 256) + (mafRx[4].toInt() and 0xFF)) / 100.0)
         } else null
         out["maf_gps"] = mafGps
 
-        // Pedal position: try PID 0x49 (APP D), fallback to 0x11 (Throttle) so EDC16C34 always reports %
-        val pedRx = queryObdPid(0x49)
-        var pedal: Double? = if (pedRx != null && pedRx.size >= 4) {
-            round1((pedRx[3].toInt() and 0xFF) * 100.0 / 255.0)
-        } else null
-        if (pedal == null) {
+        // Pedal position: only query 0x49 / 0x11 if supported (avoid timeouts on EDC16C34)
+        var pedal: Double? = null
+        if (isPidSupported(0x49)) {
+            val pedRx = queryObdPid(0x49)
+            if (pedRx != null && pedRx.size >= 4) {
+                pedal = round1((pedRx[3].toInt() and 0xFF) * 100.0 / 255.0)
+            }
+        }
+        if (pedal == null && isPidSupported(0x11)) {
             val thrFallback = queryObdPid(0x11)
             if (thrFallback != null && thrFallback.size >= 4) {
                 pedal = round1((thrFallback[3].toInt() and 0xFF) * 100.0 / 255.0)
@@ -319,15 +382,18 @@ class TeensyCanClient(
         }
         out["pedal_pos"] = pedal
 
-        val iatRx = queryObdPid(0x0F)
+        val iatRx = if (isPidSupported(0x0F)) queryObdPid(0x0F) else null
         out["intake_temp"] = if (iatRx != null && iatRx.size >= 4) (iatRx[3].toInt() and 0xFF) - 40 else null
 
+        val noPedalPids = !isPidSupported(0x49) && !isPidSupported(0x11)
+
         // Slow PIDs: all in full mode, or 1 round-robin every 10th cycle in fast mode
-        val refreshCoolant = !fastMode || (pollCounter % 50 == 1)
-        val refreshBaro = !fastMode || (pollCounter % 50 == 11)
+        // When 0x49/0x11 are unsupported (1.6D EDC16C34), poll engine_load (0x04) every fast cycle!
+        val refreshCoolant = isPidSupported(0x05) && (!fastMode || (pollCounter % 50 == 1))
+        val refreshBaro = isPidSupported(0x33) && (!fastMode || (pollCounter % 50 == 11))
         val refreshBatt = !fastMode || (pollCounter % 50 == 21)
-        val refreshEgr = !fastMode || (pollCounter % 50 == 31)
-        val refreshLoad = !fastMode || (pollCounter % 50 == 41)
+        val refreshEgr = isPidSupported(0x2C) && (!fastMode || (pollCounter % 50 == 31))
+        val refreshLoad = isPidSupported(0x04) && (!fastMode || noPedalPids || (pollCounter % 50 == 41))
 
         if (refreshCoolant) {
             val ectRx = queryObdPid(0x05)
@@ -341,9 +407,13 @@ class TeensyCanClient(
             }
         }
         if (refreshBatt) {
-            val batRx = queryObdPid(0x42)
-            cachedBatt = if (batRx != null && batRx.size >= 5) {
-                round1((((batRx[3].toInt() and 0xFF) * 256) + (batRx[4].toInt() and 0xFF)) / 1000.0)
+            cachedBatt = if (isPidSupported(0x42)) {
+                val batRx = queryObdPid(0x42)
+                if (batRx != null && batRx.size >= 5) {
+                    round1((((batRx[3].toInt() and 0xFF) * 256) + (batRx[4].toInt() and 0xFF)) / 1000.0)
+                } else {
+                    readVbattVolts() ?: cachedBatt
+                }
             } else {
                 readVbattVolts() ?: cachedBatt
             }
