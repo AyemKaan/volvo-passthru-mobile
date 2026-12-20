@@ -173,6 +173,10 @@ class LocalDiagHttpServer(
                         val html = cachedHtml ?: context.assets.open("index.html").use { s -> s.readBytes() }
                         sendResponse(out, "200 OK", "text/html; charset=utf-8", html)
                     }
+                    method == "GET" && rawPath == "/logo.png" -> {
+                        val logoBytes = context.assets.open("logo.png").use { s -> s.readBytes() }
+                        sendResponse(out, "200 OK", "image/png", logoBytes)
+                    }
                     (method == "GET" || method == "POST") && rawPath.startsWith("/api/") -> {
                         val endpoint = rawPath.removePrefix("/api/")
                         val json = dispatchApi(endpoint, bodyText)
