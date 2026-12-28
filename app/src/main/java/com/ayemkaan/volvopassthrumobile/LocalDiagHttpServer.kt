@@ -57,6 +57,22 @@ class LocalDiagHttpServer(
         "P2453" to Pair("DPF fark basınç sensörü aralık/performans", "DPF differential pressure range/perf"),
         "P2563" to Pair("Turbo VNT/wastegate konum sensörü", "Turbo boost control position sensor"),
         "P2263" to Pair("Turbo basınç kontrol sistemi performansı", "Turbo boost system performance"),
+        // Volvo D2 ECM (EDC16C34 1.6D D4164T) native DTCs
+        "ECM-135F" to Pair("MAF hava akış sensörü - hatalı sinyal", "Mass air flow (MAF) sensor - faulty signal"),
+        "ECM-1507" to Pair("Turbo kontrolü - basınç çok düşük (Underboost)", "Turbo control - pressure too low"),
+        "ECM-1517" to Pair("Turbo kontrolü - basınç çok yüksek (Overboost)", "Turbo control - pressure too high"),
+        "ECM-1600" to Pair("Boost basınç (MAP) sensörü - hatalı sinyal", "Boost pressure sensor - faulty signal"),
+        "ECM-2520" to Pair("Yakıt basıncı - basınç çok düşük", "Fuel pressure - pressure too low"),
+        "ECM-2530" to Pair("Yakıt basıncı - basınç çok yüksek", "Fuel pressure - pressure too high"),
+        "ECM-2810" to Pair("Isıtmalı oksijen (Lambda) sensörü", "Heated oxygen sensor (HO2S) - signal"),
+        "ECM-2A30" to Pair("DPF partikül filtresi - tıkalı/doluluk", "Particulate filter (DPF) - blocked"),
+        "ECM-2A40" to Pair("DPF partikül filtresi - fark basınç yüksek", "Particulate filter (DPF) - diff pressure"),
+        "ECM-4460" to Pair("EGR valfi kontrolü - hatalı akış/konum", "EGR control - faulty signal/flow"),
+        "ECM-4477" to Pair("EGR konum sensörü - sinyal düşük/yüksek", "EGR position sensor - faulty signal"),
+        "ECM-4490" to Pair("EGR valfi konum sensörü - sapma", "EGR valve position sensor - offset"),
+        "ECM-6620" to Pair("Kızdırma bujisi kontrol rölesi/devresi", "Glow plug control - faulty signal"),
+        "ECM-7700" to Pair("Motor kontrol ünitesi (ECM) yazılım/checksum", "Engine control module (ECM) - checksum/SW"),
+        "ECM-C301" to Pair("ECM yazılım uyumsuzluğu (CEM kontrolü)", "Control module software mismatch"),
         // Common Volvo P1 codes
         "CEM-3A00" to Pair("ECM yazılımı - hatalı sinyal (modifiye ECU)", "ECM software - faulty signal (tuned ECU)"),
         "CEM-4F33" to Pair("Akü sıcaklığı - hatalı sinyal", "Battery temperature - faulty signal"),
@@ -231,6 +247,7 @@ class LocalDiagHttpServer(
                     .put("success", true)
                     .put("connected", connected)
                     .put("deviceName", getDeviceName() ?: JSONObject.NULL)
+                    .put("fwVersion", if (connected) (c?.fwVersion ?: "") else "")
                     .put("voltage", vb ?: 0.0)
                     .put("hasMsCan", connected)
                     .toString()
@@ -246,12 +263,14 @@ class LocalDiagHttpServer(
                 if (!ok) {
                     JSONObject().put("success", false).put("connected", false).put("error", msg).toString()
                 } else {
-                    val vb = try { getClient()?.readVbattVolts() } catch (_: Exception) { null }
+                    val c = getClient()
+                    val vb = try { c?.readVbattVolts() } catch (_: Exception) { null }
                     JSONObject()
                         .put("success", true)
                         .put("connected", true)
                         .put("voltage", vb ?: 0.0)
                         .put("deviceName", getDeviceName() ?: "Teensy 4.0 Dual-CAN")
+                        .put("fwVersion", c?.fwVersion ?: "")
                         .put("hasMsCan", true)
                         .put("message", msg)
                         .toString()
@@ -263,6 +282,7 @@ class LocalDiagHttpServer(
                 if (c == null || !c.isRunning) {
                     return JSONObject()
                         .put("success", false)
+                        .put("connected", false)
                         .put("error", "Teensy 4.0 USB OTG bağlı değil.")
                         .toString()
                 }

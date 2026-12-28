@@ -71,7 +71,9 @@ tr:nth-child(even) td{background:#f8fafc}
 .dtc-mod{font-family:Consolas,"Courier New",monospace;font-weight:700;color:#334155;white-space:nowrap}
 .empty-ok{text-align:center;color:#15803d;font-weight:700;padding:18px 10px;font-size:13px}
 .empty-idle{text-align:center;color:#64748b;padding:18px 10px;font-size:12.5px}
-.statusbar{background:#0f172a;color:#cbd5e1;border-top:1px solid #020617;padding:5px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.statusbar{background:#0f172a;color:#cbd5e1;border-top:1px solid #020617;padding:5px 10px;font-size:10.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.statusbar .mono{white-space:nowrap;flex-shrink:0}
+.statusbar #activity{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -153,12 +155,12 @@ tr:nth-child(even) td{background:#f8fafc}
         <div class="m-card hl">
           <div id="lbl_maf" class="m-label">MAF Hava Akışı</div>
           <div class="m-value-row"><span id="val_maf_mg_str" class="m-val">--</span><span class="m-unit">mg/str</span></div>
-          <div id="sub_maf" class="m-sub">-- g/s · PID 0x10</div>
+          <div id="sub_maf" class="m-sub">-- g/s · 0x10 / 22 0010</div>
         </div>
         <div class="m-card">
           <div id="lbl_pedal" class="m-label">Gaz Pedalı (APP)</div>
           <div class="m-value-row"><span id="val_pedal_pos" class="m-val">--</span><span class="m-unit">%</span></div>
-          <div class="m-sub">PID 0x49 / 0x11</div>
+          <div class="m-sub">0x49 / D2 0049</div>
         </div>
         <div class="m-card">
           <div id="lbl_speed" class="m-label">Araç Hızı</div>
@@ -183,17 +185,17 @@ tr:nth-child(even) td{background:#f8fafc}
         <div class="m-card">
           <div id="lbl_egr" class="m-label">EGR Komutu</div>
           <div class="m-value-row"><span id="val_egr_pct" class="m-val">--</span><span class="m-unit">%</span></div>
-          <div class="m-sub">PID 0x2C</div>
+          <div class="m-sub">22 0939 / 0x2C</div>
         </div>
         <div class="m-card">
           <div id="lbl_baro" class="m-label">Baro Basıncı</div>
           <div class="m-value-row"><span id="val_baro_mbar" class="m-val">--</span><span class="m-unit">mbar</span></div>
-          <div class="m-sub">PID 0x33</div>
+          <div class="m-sub">0x33 / 22 1442</div>
         </div>
         <div class="m-card">
           <div id="lbl_batt" class="m-label">Akü Voltajı</div>
           <div class="m-value-row"><span id="val_battery_voltage" class="m-val">--</span><span class="m-unit">V</span></div>
-          <div class="m-sub">PID 0x42 / KL30</div>
+          <div class="m-sub">VBATT / 22 1172</div>
         </div>
       </div>
     </section>
@@ -233,7 +235,7 @@ tr:nth-child(even) td{background:#f8fafc}
 
   <footer class="statusbar">
     <span id="activity">Hazır · Teensy USB OTG bekleniyor</span>
-    <span class="mono">v2.0</span>
+    <span class="mono">v2.2.0 · GPL-3.0</span>
   </footer>
 </div>
 
@@ -297,7 +299,11 @@ const i18n = {
   }
 };
 
-let lang = 'tr';
+const _qLang = new URLSearchParams(location.search).get('lang');
+let lang = (_qLang === 'en' || _qLang === 'tr')
+  ? _qLang
+  : ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
+$('langSelect').value = lang;
 let connected = false;
 let liveOn = false;
 let liveTimer = null;
@@ -307,6 +313,7 @@ let csvRows = [];
 let peaks = { boost: null, rail: null, maf: null, iat: null };
 let lastDtcs = [];
 let lastResponded = [];
+let currentFw = '';
 
 const tr = () => i18n[lang];
 
@@ -323,6 +330,7 @@ async function api(endpoint, body = null) {
 }
 
 function applyLang() {
+  document.documentElement.lang = lang;
   const t = tr();
   $('btnConnect').textContent = connected ? t.disconnect : t.connect;
   $('btnConnect').className = connected ? 'danger' : 'primary';
@@ -355,18 +363,24 @@ function applyLang() {
   }
 }
 
-function setConnectedState(isConn, voltage) {
+function setConnectedState(isConn, voltage, fwVer = '') {
   connected = !!isConn;
+  currentFw = isConn ? (fwVer || currentFw || '') : '';
   if (voltage && voltage > 0) $('kl30Text').textContent = Number(voltage).toFixed(1) + ' V';
   else if (!connected) $('kl30Text').textContent = '-- V';
-  $('activity').textContent = connected ? tr().readyConn : tr().readyWait;
+  const fwTag = currentFw ? ` (${currentFw.split(' ')[0]})` : '';
+  $('activity').textContent = connected ? (tr().readyConn + fwTag) : tr().readyWait;
   applyLang();
 }
 
 async function refreshStatus() {
   const res = await api('status');
   if (res && res.success) {
-    setConnectedState(res.connected, res.voltage);
+    if (!res.connected && liveOn) {
+      liveOn = false;
+      if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
+    }
+    setConnectedState(res.connected, res.voltage, res.fwVersion || '');
   }
 }
 
@@ -417,7 +431,7 @@ async function pollLoop() {
     $('sub_boost').textContent = tr().absLbl(m.boost_abs_mbar !== null && m.boost_abs_mbar !== undefined ? m.boost_abs_mbar : '--');
     setVal('val_rail_bar', m.rail_bar, 1);
     setVal('val_maf_mg_str', m.maf_mg_str, 1);
-    $('sub_maf').textContent = `${m.maf_gps !== null && m.maf_gps !== undefined ? Number(m.maf_gps).toFixed(2) : '--'} g/s · PID 0x10`;
+    $('sub_maf').textContent = `${m.maf_gps !== null && m.maf_gps !== undefined ? Number(m.maf_gps).toFixed(2) : '--'} g/s · 0x10 / 22 0010`;
     setVal('val_pedal_pos', m.pedal_pos, 1);
     setVal('val_speed_kmh', m.speed_kmh);
     setVal('val_intake_temp', m.intake_temp);
@@ -455,7 +469,12 @@ async function pollLoop() {
       $('btnShare').disabled = false;
     }
   } else if (res && !res.success) {
-    $('activity').textContent = '⚠ ' + (res.error || 'Hata');
+    if (res.connected === false) {
+      liveOn = false;
+      if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
+      setConnectedState(false, 0, '');
+    }
+    $('activity').textContent = '⚠ ' + (res.error || (lang === 'tr' ? 'Hata' : 'Error'));
   }
   if (liveOn) liveTimer = setTimeout(pollLoop, fastMode ? 25 : 220);
 }
@@ -510,10 +529,10 @@ $('btnConnect').addEventListener('click', async () => {
     $('activity').textContent = lang === 'tr' ? 'Teensy bağlanıyor...' : 'Connecting Teensy...';
     const res = await api('connect', {});
     if (res && res.success) {
-      setConnectedState(true, res.voltage);
+      setConnectedState(true, res.voltage, res.fwVersion || '');
     } else {
       setConnectedState(false, 0);
-      alert((res && res.error) ? res.error : 'Bağlantı hatası');
+      alert((res && res.error) ? res.error : (lang === 'tr' ? 'Bağlantı hatası' : 'Connection error'));
     }
   }
 });
@@ -569,7 +588,7 @@ $('btnScan').addEventListener('click', async () => {
   $('btnClear').disabled = false;
   if (res && res.success) {
     renderDtcs(res.respondedModules || [], res.dtcs || []);
-    $('activity').textContent = `${(res.respondedModules || []).length} modül · ${(res.dtcs || []).length} DTC`;
+    $('activity').textContent = `${(res.respondedModules || []).length} ${lang === 'tr' ? 'modül' : 'modules'} · ${(res.dtcs || []).length} DTC`;
   } else {
     $('dtcSummary').textContent = (res && res.error) ? res.error : 'Scan error';
   }
