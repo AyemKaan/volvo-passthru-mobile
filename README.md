@@ -179,3 +179,11 @@ volvo-passthru-mobile/
 - **USB Serial Driver:** [`usb-serial-for-android`](https://github.com/mik3y/usb-serial-for-android) (`v3.8.1`)
 - **License:** Licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE).
 - **Disclaimer:** Volvo® and related model names are trademarks of their respective owners. This independent open-source project is not affiliated with or endorsed by Volvo Car Corporation. Use at your own risk.
+
+---
+
+## License & Mandatory Attribution (GNU GPL-3.0 Section 7(b))
+
+- **Author:** [Kaan Yıldırım (Ayem Kaan Yildirim)](https://kaanyildirim.com/) · [GitHub](https://github.com/AyemKaan) · [Repository](https://github.com/AyemKaan/volvo-passthru-mobile)
+- **License:** Copyright (C) 2026 [Kaan Yıldırım](https://kaanyildirim.com/) — Licensed under the **GNU General Public License v3.0 (GPL-3.0)** (`SPDX-License-Identifier: GPL-3.0-or-later`). See [LICENSE](LICENSE).
+- **Mandatory Attribution Notice (GNU GPL-3.0 Section 7(b)):** Any copy, fork, redistribution, or derivative work must visibly retain **`Kaan Yıldırım`**, **`https://kaanyildirim.com/`**, and **`https://github.com/AyemKaan/volvo-passthru-mobile`** in source headers, documentation, exported reports, console banners, and interactive user interfaces (*Appropriate Legal Notices*). Removing attribution or closing the source terminates license rights. See [NOTICE](NOTICE).
