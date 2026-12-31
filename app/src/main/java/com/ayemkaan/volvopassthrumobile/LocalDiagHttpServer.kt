@@ -13,11 +13,14 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
+import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
+import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.SecureRandom
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -25,96 +28,80 @@ class LocalDiagHttpServer(
     private val context: Context,
     private val port: Int = 8090,
     private val getClient: () -> TeensyCanClient?,
-    private val ensureConnected: () -> Pair<Boolean, String>,
+    private val ensureConnected: (Boolean, Boolean) -> Pair<Boolean, String>,
     private val disconnectClient: () -> Unit,
     private val getDeviceName: () -> String?
 ) {
     private var serverSocket: ServerSocket? = null
     private val pool = Executors.newCachedThreadPool()
-    @Volatile
-    private var running = false
-    private var cachedHtml: ByteArray? = null
+    @Volatile private var running = false
+    private var cachedHtmlTemplate: String = ""
+    private val csrfToken: String = generateCsrfToken()
 
-    private val dtcCatalog = mapOf(
-        // Diesel tuning / EDC16C34 OBD-II codes
-        "P0234" to Pair("Turbo aşırı basınç (Overboost)", "Turbocharger overboost condition"),
-        "P0299" to Pair("Turbo düşük basınç (Underboost)", "Turbocharger underboost condition"),
-        "P0235" to Pair("Turbo basınç (MAP) sensörü devre arızası", "Boost pressure (MAP) sensor circuit"),
-        "P0236" to Pair("Turbo basınç sensörü aralık/performans", "Boost pressure sensor range/performance"),
-        "P0237" to Pair("Turbo basınç sensörü sinyal düşük", "Boost pressure sensor signal low"),
-        "P0238" to Pair("Turbo basınç sensörü sinyal yüksek", "Boost pressure sensor signal high"),
-        "P0087" to Pair("Yakıt rail basıncı çok düşük", "Fuel rail/system pressure too low"),
-        "P0088" to Pair("Yakıt rail basıncı çok yüksek", "Fuel rail/system pressure too high"),
-        "P0093" to Pair("Yakıt sistemi büyük sızıntı algılandı", "Fuel system leak detected (large)"),
-        "P0101" to Pair("MAF hava akış sensörü aralık/performans", "MAF sensor range/performance"),
-        "P0102" to Pair("MAF hava akış sensörü sinyal düşük", "MAF sensor signal low"),
-        "P0103" to Pair("MAF hava akış sensörü sinyal yüksek", "MAF sensor signal high"),
-        "P0113" to Pair("Emme havası sıcaklık (IAT) sensörü yüksek", "Intake air temp (IAT) sensor high"),
-        "P0118" to Pair("Motor su sıcaklığı (ECT) sensörü yüksek", "Engine coolant temp (ECT) sensor high"),
-        "P0191" to Pair("Rail basınç sensörü aralık/performans", "Fuel rail pressure sensor range/perf"),
-        "P0192" to Pair("Rail basınç sensörü sinyal düşük", "Fuel rail pressure sensor signal low"),
-        "P0193" to Pair("Rail basınç sensörü sinyal yüksek", "Fuel rail pressure sensor signal high"),
-        "P0401" to Pair("EGR akışı yetersiz", "EGR insufficient flow detected"),
-        "P0404" to Pair("EGR valfi aralık/performans", "EGR circuit range/performance"),
-        "P0405" to Pair("EGR sensör A sinyali düşük", "EGR sensor A circuit low"),
-        "P0406" to Pair("EGR sensör A sinyali yüksek", "EGR sensor A circuit high"),
-        "P0489" to Pair("EGR kontrol devresi düşük", "EGR control circuit low"),
-        "P0490" to Pair("EGR kontrol devresi yüksek", "EGR control circuit high"),
-        "P2002" to Pair("DPF verimliliği eşiğin altında", "DPF efficiency below threshold"),
-        "P242F" to Pair("DPF kül birikimi / tıkanma", "DPF restriction - ash accumulation"),
-        "P2452" to Pair("DPF fark basınç sensörü devresi", "DPF differential pressure sensor circuit"),
-        "P2453" to Pair("DPF fark basınç sensörü aralık/performans", "DPF differential pressure range/perf"),
-        "P2563" to Pair("Turbo VNT/wastegate konum sensörü", "Turbo boost control position sensor"),
-        "P2263" to Pair("Turbo basınç kontrol sistemi performansı", "Turbo boost system performance"),
-        // Volvo D2 ECM (EDC16C34 1.6D D4164T) native DTCs
-        "ECM-135F" to Pair("MAF hava akış sensörü - hatalı sinyal", "Mass air flow (MAF) sensor - faulty signal"),
-        "ECM-1507" to Pair("Turbo kontrolü - basınç çok düşük (Underboost)", "Turbo control - pressure too low"),
-        "ECM-1517" to Pair("Turbo kontrolü - basınç çok yüksek (Overboost)", "Turbo control - pressure too high"),
-        "ECM-1600" to Pair("Boost basınç (MAP) sensörü - hatalı sinyal", "Boost pressure sensor - faulty signal"),
-        "ECM-2520" to Pair("Yakıt basıncı - basınç çok düşük", "Fuel pressure - pressure too low"),
-        "ECM-2530" to Pair("Yakıt basıncı - basınç çok yüksek", "Fuel pressure - pressure too high"),
-        "ECM-2810" to Pair("Isıtmalı oksijen (Lambda) sensörü", "Heated oxygen sensor (HO2S) - signal"),
-        "ECM-2A30" to Pair("DPF partikül filtresi - tıkalı/doluluk", "Particulate filter (DPF) - blocked"),
-        "ECM-2A40" to Pair("DPF partikül filtresi - fark basınç yüksek", "Particulate filter (DPF) - diff pressure"),
-        "ECM-4460" to Pair("EGR valfi kontrolü - hatalı akış/konum", "EGR control - faulty signal/flow"),
-        "ECM-4477" to Pair("EGR konum sensörü - sinyal düşük/yüksek", "EGR position sensor - faulty signal"),
-        "ECM-4490" to Pair("EGR valfi konum sensörü - sapma", "EGR valve position sensor - offset"),
-        "ECM-6620" to Pair("Kızdırma bujisi kontrol rölesi/devresi", "Glow plug control - faulty signal"),
-        "ECM-7700" to Pair("Motor kontrol ünitesi (ECM) yazılım/checksum", "Engine control module (ECM) - checksum/SW"),
-        "ECM-C301" to Pair("ECM yazılım uyumsuzluğu (CEM kontrolü)", "Control module software mismatch"),
-        // Common Volvo P1 codes
-        "CEM-3A00" to Pair("ECM yazılımı - hatalı sinyal (modifiye ECU)", "ECM software - faulty signal (tuned ECU)"),
-        "CEM-4F33" to Pair("Akü sıcaklığı - hatalı sinyal", "Battery temperature - faulty signal"),
-        "CEM-8A09" to Pair("Sağ kısa far - hatalı sinyal", "Right low beam lamp - faulty signal"),
-        "CEM-8A11" to Pair("Sol kısa far - hatalı sinyal", "Left low beam lamp - faulty signal"),
-        "CEM-8C11" to Pair("Ön sis anahtarı - sinyal düşük", "Front fog lamp switch - signal too low"),
-        "CEM-8C20" to Pair("Arka sis lambası - hatalı sinyal", "Rear fog lamp - faulty signal"),
-        "CEM-8E01" to Pair("Geri vites lambası - sinyal düşük", "Reversing light - signal too low"),
-        "CEM-8F33" to Pair("Sağ sinyal lambası - hatalı sinyal", "Right turn signal lamp - faulty signal"),
-        "CEM-8F37" to Pair("Sol sinyal lambası - hatalı sinyal", "Left turn signal lamp - faulty signal"),
-        "ADM-0004" to Pair("DPF katkı (Eolys) deposu çok düşük", "Additive tank level too low"),
-        "ADM-0005" to Pair("DPF katkı (Eolys) deposu düşük", "Additive tank level low"),
-        "ADM-000B" to Pair("Yakıt seviyesi - hatalı sinyal", "Fuel level - faulty signal"),
-        "SWM-0033" to Pair("Silecek kolu - hatalı sinyal", "Windshield wiper lever - faulty signal"),
-        "DDM-6D0D" to Pair("Sürücü kapısı modülü uyarısı", "Driver door module fault")
-    )
+    private data class DtcEntry(val module: String, val code: String, val tr: String, val en: String)
+    private val dtcByModCode = HashMap<String, DtcEntry>(12000)
+    private val dtcByCode = HashMap<String, DtcEntry>(11000)
+    private val dtcAll = ArrayList<DtcEntry>(11500)
 
-    private fun describeDtc(code: String): Pair<String, String> {
-        dtcCatalog[code]?.let { return it }
-        if (code.length == 5 && code[0] in listOf('P', 'C', 'B', 'U')) {
-            return when (code[0]) {
-                'P' -> Pair("OBD-II Motor/Şanzıman kodu ($code)", "OBD-II powertrain fault ($code)")
-                'C' -> Pair("OBD-II Şasi/ABS kodu ($code)", "OBD-II chassis fault ($code)")
-                'B' -> Pair("OBD-II Gövde kodu ($code)", "OBD-II body fault ($code)")
-                else -> Pair("OBD-II CAN/Ağ iletişim kodu ($code)", "OBD-II network/CAN fault ($code)")
+    private fun generateCsrfToken(): String {
+        val rnd = ByteArray(32)
+        SecureRandom().nextBytes(rnd)
+        val sb = StringBuilder(64)
+        for (b in rnd) sb.append(String.format(Locale.US, "%02X", b.toInt() and 0xFF))
+        return sb.toString()
+    }
+
+    private fun constantTimeEquals(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        var diff = 0
+        for (i in a.indices) diff = diff or (a[i].code xor b[i].code)
+        return diff == 0
+    }
+
+    private fun loadDtcCatalog() {
+        try {
+            context.assets.open("dtc_catalog.tsv").use { raw ->
+                BufferedReader(InputStreamReader(BufferedInputStream(raw), Charsets.UTF_8)).use { br ->
+                    var line: String?
+                    while (br.readLine().also { line = it } != null) {
+                        val parts = line!!.split('\t')
+                        if (parts.size < 4) continue
+                        val entry = DtcEntry(parts[0], parts[1], parts[2], parts[3])
+                        val key = "${entry.module}|${entry.code}"
+                        if (!dtcByModCode.containsKey(key)) {
+                            dtcByModCode[key] = entry
+                            dtcAll.add(entry)
+                        }
+                        if (!dtcByCode.containsKey(entry.code)) {
+                            dtcByCode[entry.code] = entry
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun describeDtc(module: String, code: String): Pair<String, String> {
+        val mod = module.uppercase(Locale.US)
+        val cd = code.uppercase(Locale.US)
+        dtcByModCode["$mod|$cd"]?.let { return Pair(it.tr, it.en) }
+        dtcByCode[cd]?.let { return Pair(it.tr, it.en) }
+        if (cd.length == 5 && cd[0] in listOf('P', 'C', 'B', 'U')) {
+            return when (cd[0]) {
+                'P' -> Pair("OBD-II Motor/Şanzıman kodu ($cd)", "OBD-II powertrain fault ($cd)")
+                'C' -> Pair("OBD-II Şasi/ABS kodu ($cd)", "OBD-II chassis fault ($cd)")
+                'B' -> Pair("OBD-II Gövde kodu ($cd)", "OBD-II body fault ($cd)")
+                else -> Pair("OBD-II CAN/Ağ iletişim kodu ($cd)", "OBD-II network/CAN fault ($cd)")
             }
         }
-        return Pair("Volvo arıza kodu ($code)", "Volvo diagnostic trouble code ($code)")
+        return Pair("Volvo arıza kodu ($cd)", "Volvo diagnostic trouble code ($cd)")
     }
 
     fun start() {
         if (running) return
-        cachedHtml = context.assets.open("index.html").use { it.readBytes() }
+        cachedHtmlTemplate = context.assets.open("index.html").use { it.readBytes().toString(Charsets.UTF_8) }
+        loadDtcCatalog()
         running = true
         val ss = ServerSocket(port, 24, InetAddress.getByName("127.0.0.1"))
         serverSocket = ss
@@ -165,19 +152,32 @@ class LocalDiagHttpServer(
                 val method = reqParts[0].uppercase(Locale.US)
                 val rawPath = reqParts[1].substringBefore('?')
 
+                val headers = HashMap<String, String>()
                 var contentLength = 0
                 for (i in 1 until lines.size) {
                     val ln = lines[i]
                     val colon = ln.indexOf(':')
                     if (colon > 0) {
                         val k = ln.substring(0, colon).trim().lowercase(Locale.US)
-                        if (k == "content-length") {
-                            contentLength = ln.substring(colon + 1).trim().toIntOrNull() ?: 0
-                        }
+                        val v = ln.substring(colon + 1).trim()
+                        headers[k] = v
+                        if (k == "content-length") contentLength = v.toIntOrNull() ?: 0
                     }
                 }
 
-                val bodyBytes = if (contentLength > 0 && contentLength <= 4 * 1024 * 1024) {
+                val out = it.getOutputStream()
+                val hostVal = (headers["host"] ?: "").lowercase(Locale.US)
+                if (hostVal != "127.0.0.1:$port" && hostVal != "localhost:$port") {
+                    sendResponse(out, "403 Forbidden", "text/plain; charset=utf-8", "Forbidden Host".toByteArray())
+                    return
+                }
+                val origin = (headers["origin"] ?: "").lowercase(Locale.US)
+                if (origin.isNotEmpty() && origin != "http://127.0.0.1:$port" && origin != "http://localhost:$port") {
+                    sendResponse(out, "403 Forbidden", "text/plain; charset=utf-8", "Forbidden Origin".toByteArray())
+                    return
+                }
+
+                val bodyBytes = if (contentLength > 0 && contentLength <= 2 * 1024 * 1024) {
                     val buf = ByteArray(contentLength)
                     var read = 0
                     while (read < contentLength) {
@@ -186,32 +186,49 @@ class LocalDiagHttpServer(
                         read += n
                     }
                     buf.copyOf(read)
-                } else {
-                    ByteArray(0)
-                }
+                } else ByteArray(0)
                 val bodyText = String(bodyBytes, Charsets.UTF_8)
 
-                val out = it.getOutputStream()
                 when {
-                    method == "OPTIONS" -> sendResponse(out, "204 No Content", "text/plain", ByteArray(0))
+                    method == "OPTIONS" -> sendResponse(out, "403 Forbidden", "text/plain", ByteArray(0))
                     method == "GET" && (rawPath == "/" || rawPath == "/index.html") -> {
-                        val html = cachedHtml ?: context.assets.open("index.html").use { s -> s.readBytes() }
-                        sendResponse(out, "200 OK", "text/html; charset=utf-8", html)
+                        val injected = if (cachedHtmlTemplate.contains("__VOLVO_CSRF_TOKEN__")) {
+                            cachedHtmlTemplate.replace("__VOLVO_CSRF_TOKEN__", csrfToken)
+                        } else {
+                            cachedHtmlTemplate.replace(
+                                "<head>",
+                                "<head>\n<meta name=\"volvo-csrf-token\" content=\"$csrfToken\">"
+                            )
+                        }
+                        sendResponse(out, "200 OK", "text/html; charset=utf-8", injected.toByteArray(Charsets.UTF_8))
                     }
                     method == "GET" && rawPath == "/logo.png" -> {
                         val logoBytes = context.assets.open("logo.png").use { s -> s.readBytes() }
                         sendResponse(out, "200 OK", "image/png", logoBytes)
                     }
-                    (method == "GET" || method == "POST") && rawPath.startsWith("/api/") -> {
+                    rawPath.startsWith("/api/") -> {
+                        if (method != "POST") {
+                            sendResponse(
+                                out, "405 Method Not Allowed", "application/json; charset=utf-8",
+                                """{"success":false,"error":"POST only"}""".toByteArray(Charsets.UTF_8)
+                            )
+                            return
+                        }
+                        val reqTok = headers["x-volvo-token"] ?: ""
+                        if (!constantTimeEquals(reqTok, csrfToken)) {
+                            sendResponse(
+                                out, "403 Forbidden", "application/json; charset=utf-8",
+                                """{"success":false,"error":"Invalid CSRF token"}""".toByteArray(Charsets.UTF_8)
+                            )
+                            return
+                        }
                         val endpoint = rawPath.removePrefix("/api/")
                         val json = dispatchApi(endpoint, bodyText)
                         sendResponse(out, "200 OK", "application/json; charset=utf-8", json.toByteArray(Charsets.UTF_8))
                     }
                     rawPath == "/favicon.ico" -> sendResponse(out, "204 No Content", "image/x-icon", ByteArray(0))
                     else -> sendResponse(
-                        out,
-                        "404 Not Found",
-                        "application/json; charset=utf-8",
+                        out, "404 Not Found", "application/json; charset=utf-8",
                         """{"success":false,"error":"Not found"}""".toByteArray(Charsets.UTF_8)
                     )
                 }
@@ -225,10 +242,9 @@ class LocalDiagHttpServer(
             append("HTTP/1.1 ").append(status).append("\r\n")
             append("Content-Type: ").append(contentType).append("\r\n")
             append("Content-Length: ").append(body.size).append("\r\n")
+            append("X-Content-Type-Options: nosniff\r\n")
+            append("X-Frame-Options: DENY\r\n")
             append("Cache-Control: no-store\r\n")
-            append("Access-Control-Allow-Origin: *\r\n")
-            append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
-            append("Access-Control-Allow-Headers: Content-Type\r\n")
             append("Connection: close\r\n\r\n")
         }.toByteArray(Charsets.ISO_8859_1)
         out.write(header)
@@ -236,54 +252,88 @@ class LocalDiagHttpServer(
         out.flush()
     }
 
-    private fun parseJson(text: String): JSONObject {
-        return try {
-            if (text.isBlank()) JSONObject() else JSONObject(text)
-        } catch (_: Exception) {
-            JSONObject()
-        }
+    private fun parseJson(text: String): JSONObject = try {
+        if (text.isBlank()) JSONObject() else JSONObject(text)
+    } catch (_: Exception) {
+        JSONObject()
+    }
+
+    private fun statusExtras(obj: JSONObject, c: TeensyCanClient?): JSONObject {
+        obj.put("readOnlySession", c?.readOnlySession ?: false)
+        obj.put("hardwareReadOnlyLatched", c?.hardwareReadOnlyLatched ?: false)
+        obj.put("readOnlyReason", c?.readOnlyReason ?: "")
+        obj.put("dtcCatalogCount", dtcAll.size)
+        return obj
     }
 
     private fun dispatchApi(endpoint: String, body: String): String {
         val req = parseJson(body)
+        val isTr = req.optString("lang", "en").lowercase(Locale.US).startsWith("tr")
+        val notConnMsg = if (isTr) "Teensy 4.0 USB OTG bağlı değil." else "Teensy 4.0 USB OTG is not connected."
 
         return when (endpoint) {
             "status" -> {
                 val c = getClient()
                 val connected = (c != null && c.isRunning)
                 val vb = if (connected) try { c?.readVbattVolts() } catch (_: Exception) { null } else null
-                JSONObject()
-                    .put("success", true)
-                    .put("connected", connected)
-                    .put("deviceName", getDeviceName() ?: JSONObject.NULL)
-                    .put("fwVersion", if (connected) (c?.fwVersion ?: "") else "")
-                    .put("voltage", vb ?: 0.0)
-                    .put("hasMsCan", connected)
-                    .toString()
+                statusExtras(
+                    JSONObject()
+                        .put("success", true)
+                        .put("connected", connected)
+                        .put("deviceName", getDeviceName() ?: JSONObject.NULL)
+                        .put("fwVersion", if (connected) (c?.fwVersion ?: "") else "")
+                        .put("voltage", vb ?: 0.0)
+                        .put("hasMsCan", connected),
+                    c
+                ).toString()
             }
 
             "disconnect" -> {
                 disconnectClient()
-                JSONObject().put("success", true).put("connected", false).toString()
+                JSONObject().put("success", true).put("connected", false).put("readOnlySession", false).toString()
             }
 
             "connect" -> {
-                val (ok, msg) = ensureConnected()
+                val wantRo = req.optBoolean("readOnly", false)
+                val (ok, msg) = ensureConnected(wantRo, isTr)
+                val c = getClient()
                 if (!ok) {
                     JSONObject().put("success", false).put("connected", false).put("error", msg).toString()
                 } else {
-                    val c = getClient()
                     val vb = try { c?.readVbattVolts() } catch (_: Exception) { null }
-                    JSONObject()
+                    statusExtras(
+                        JSONObject()
+                            .put("success", true)
+                            .put("connected", true)
+                            .put("voltage", vb ?: 0.0)
+                            .put("deviceName", getDeviceName() ?: "Teensy 4.0 Dual-CAN")
+                            .put("fwVersion", c?.fwVersion ?: "")
+                            .put("hasMsCan", true)
+                            .put("message", msg),
+                        c
+                    ).toString()
+                }
+            }
+
+            "set_readonly" -> {
+                val c = getClient()
+                val enable = req.optBoolean("readOnly", true)
+                if (c == null || !c.isRunning) {
+                    return JSONObject()
                         .put("success", true)
-                        .put("connected", true)
-                        .put("voltage", vb ?: 0.0)
-                        .put("deviceName", getDeviceName() ?: "Teensy 4.0 Dual-CAN")
-                        .put("fwVersion", c?.fwVersion ?: "")
-                        .put("hasMsCan", true)
-                        .put("message", msg)
+                        .put("readOnlySession", enable)
+                        .put("hardwareReadOnlyLatched", false)
+                        .put("readOnlyReason", if (enable) "USER_REQUESTED_READ_ONLY" else "")
                         .toString()
                 }
+                val ok = c.setReadOnlyMode(enable)
+                val pjbErr = if (isTr) "PJB 0x4F donanım kilidi kapatılamaz." else "PJB 0x4F hardware read-only lock cannot be disabled."
+                statusExtras(
+                    JSONObject()
+                        .put("success", ok)
+                        .put("error", if (ok) "" else pjbErr),
+                    c
+                ).toString()
             }
 
             "live_data" -> {
@@ -292,7 +342,7 @@ class LocalDiagHttpServer(
                     return JSONObject()
                         .put("success", false)
                         .put("connected", false)
-                        .put("error", "Teensy 4.0 USB OTG bağlı değil.")
+                        .put("error", notConnMsg)
                         .toString()
                 }
                 val modeStr = req.optString("mode", "tuning")
@@ -301,31 +351,28 @@ class LocalDiagHttpServer(
                 val metricsMap = c.readObdMetrics(fastMode)
                 val pollMs = System.currentTimeMillis() - t0
                 val m = JSONObject()
-                for ((k, v) in metricsMap) {
-                    m.put(k, v ?: JSONObject.NULL)
-                }
-                JSONObject()
-                    .put("success", true)
-                    .put("mode", if (fastMode) "tuning" else "full")
-                    .put("poll_ms", pollMs)
-                    .put("metrics", m)
-                    .toString()
+                for ((k, v) in metricsMap) m.put(k, v ?: JSONObject.NULL)
+                statusExtras(
+                    JSONObject()
+                        .put("success", true)
+                        .put("mode", if (fastMode) "tuning" else "full")
+                        .put("poll_ms", pollMs)
+                        .put("metrics", m),
+                    c
+                ).toString()
             }
 
             "scan" -> {
                 val c = getClient()
                 if (c == null || !c.isRunning) {
-                    return JSONObject()
-                        .put("success", false)
-                        .put("error", "Teensy 4.0 USB OTG bağlı değil.")
-                        .toString()
+                    return JSONObject().put("success", false).put("error", notConnMsg).toString()
                 }
                 val res = c.scanAllDtcs()
                 val mods = JSONArray()
                 for (mod in res.respondedModules) mods.put(mod)
                 val dtcsArr = JSONArray()
                 for ((code, mod) in res.dtcs) {
-                    val (descTr, descEn) = describeDtc(code)
+                    val (descTr, descEn) = describeDtc(mod, code)
                     dtcsArr.put(
                         JSONObject()
                             .put("code", code)
@@ -334,29 +381,186 @@ class LocalDiagHttpServer(
                             .put("descEn", descEn)
                     )
                 }
-                JSONObject()
-                    .put("success", true)
-                    .put("respondedModules", mods)
-                    .put("dtcs", dtcsArr)
-                    .toString()
+                statusExtras(
+                    JSONObject()
+                        .put("success", true)
+                        .put("respondedModules", mods)
+                        .put("dtcs", dtcsArr),
+                    c
+                ).toString()
             }
 
             "clear_dtc" -> {
                 val c = getClient()
                 if (c == null || !c.isRunning) {
-                    return JSONObject()
-                        .put("success", false)
-                        .put("error", "Teensy 4.0 USB OTG bağlı değil.")
-                        .toString()
+                    return JSONObject().put("success", false).put("error", notConnMsg).toString()
+                }
+                if (c.readOnlySession) {
+                    return statusExtras(
+                        JSONObject()
+                            .put("success", false)
+                            .put("errorCode", "READ_ONLY_SESSION_LOCK")
+                            .put(
+                                "error",
+                                if (isTr) "Salt-okunur kilit aktif; arıza silme engellendi."
+                                else "Read-Only lock is active; DTC clearing is blocked."
+                            ),
+                        c
+                    ).toString()
                 }
                 val cleared = c.clearAllDtcs()
                 val arr = JSONArray()
                 for (mod in cleared) arr.put(mod)
+                statusExtras(
+                    JSONObject()
+                        .put("success", true)
+                        .put("clearedModules", arr)
+                        .put("ackCount", cleared.size),
+                    c
+                ).toString()
+            }
+
+            "lookup_dtc" -> {
+                val q = req.optString("query", "").trim().uppercase(Locale.US)
+                val modFilter = req.optString("module", "").trim().uppercase(Locale.US)
+                val limit = req.optInt("limit", 40).coerceIn(1, 60)
+                val results = JSONArray()
+                if (q.isNotEmpty() || modFilter.isNotEmpty()) {
+                    var count = 0
+                    for (entry in dtcAll) {
+                        if (modFilter.isNotEmpty() && modFilter != "ALL" && entry.module != modFilter) continue
+                        if (q.isNotEmpty() &&
+                            !entry.code.contains(q) &&
+                            !entry.tr.uppercase(Locale.US).contains(q) &&
+                            !entry.en.uppercase(Locale.US).contains(q)
+                        ) continue
+                        results.put(
+                            JSONObject()
+                                .put("module", entry.module)
+                                .put("code", entry.code)
+                                .put("descTr", entry.tr)
+                                .put("descEn", entry.en)
+                        )
+                        count++
+                        if (count >= limit) break
+                    }
+                }
                 JSONObject()
                     .put("success", true)
-                    .put("clearedModules", arr)
-                    .put("ackCount", cleared.size)
+                    .put("totalCatalog", dtcAll.size)
+                    .put("results", results)
                     .toString()
+            }
+
+            "freeze_frame" -> {
+                val c = getClient()
+                if (c == null || !c.isRunning) {
+                    return JSONObject().put("success", false).put("error", notConnMsg).toString()
+                }
+                val ff = c.readFreezeFrame()
+                if (ff == null) {
+                    return JSONObject()
+                        .put("success", false)
+                        .put(
+                            "error",
+                            if (isTr) "Kayıtlı Freeze-Frame verisi bulunamadı."
+                            else "No stored Freeze-Frame snapshot found."
+                        )
+                        .toString()
+                }
+                val code = ff["code"]?.toString() ?: ""
+                val (dTr, dEn) = describeDtc("ECM", code)
+                val snap = JSONObject()
+                for ((k, v) in ff) snap.put(k, v ?: JSONObject.NULL)
+                snap.put("descTr", dTr).put("descEn", dEn)
+                JSONObject().put("success", true).put("snapshot", snap).toString()
+            }
+
+            "vehicle_info" -> {
+                val c = getClient()
+                if (c == null || !c.isRunning) {
+                    return JSONObject().put("success", false).put("error", notConnMsg).toString()
+                }
+                val vin = c.readVehicleVin()
+                if (vin == null) {
+                    return statusExtras(
+                        JSONObject().put(
+                            "success", false
+                        ).put(
+                            "error",
+                            if (isTr) "Araçtan VIN okunamadı (Kontak II açık olmalı)."
+                            else "Could not read VIN from vehicle (Ignition II required)."
+                        ),
+                        c
+                    ).toString()
+                }
+                val info = TeensyCanClient.decodeVolvoVinInfo(vin)
+                val obj = JSONObject().put("success", true)
+                for ((k, v) in info) obj.put(k, v)
+                statusExtras(obj, c).toString()
+            }
+
+            "read_ident" -> {
+                val c = getClient()
+                if (c == null || !c.isRunning) {
+                    return JSONObject().put("success", false).put("error", notConnMsg).toString()
+                }
+                val items = c.readAllEcuIdentities()
+                val arr = JSONArray()
+                for (it in items) {
+                    arr.put(
+                        JSONObject()
+                            .put("module", it.module)
+                            .put("bus", it.bus)
+                            .put("partNumber", it.partNumber)
+                            .put("hwInfo", it.hwInfo)
+                            .put("swInfo", it.swInfo)
+                            .put("protocol", it.protocol)
+                    )
+                }
+                statusExtras(JSONObject().put("success", true).put("modules", arr), c).toString()
+            }
+
+            "read_carconfig" -> {
+                val c = getClient()
+                if (c == null || !c.isRunning) {
+                    return JSONObject().put("success", false).put("error", notConnMsg).toString()
+                }
+                val res = c.readP1CarConfig(isTr)
+                if (!res.success) {
+                    return statusExtras(
+                        JSONObject()
+                            .put("success", false)
+                            .put("errorCode", res.errorCode)
+                            .put("error", res.error),
+                        c
+                    ).toString()
+                }
+                val rowsArr = JSONArray()
+                for (r in res.rows) {
+                    rowsArr.put(
+                        JSONObject()
+                            .put("byte", r.byteIndex)
+                            .put("cpuAddr", r.cpuAddr)
+                            .put("value", r.value)
+                            .put("hex", r.hex)
+                            .put("nameTr", r.nameTr)
+                            .put("nameEn", r.nameEn)
+                            .put("valueTr", r.valueTr)
+                            .put("valueEn", r.valueEn)
+                            .put("criticalHw", r.criticalHw)
+                    )
+                }
+                statusExtras(
+                    JSONObject()
+                        .put("success", true)
+                        .put("source", res.source)
+                        .put("checksumHex", res.checksumHex)
+                        .put("checksumValid", res.checksumValid)
+                        .put("rawHex", res.rawHex)
+                        .put("rows", rowsArr),
+                    c
+                ).toString()
             }
 
             else -> JSONObject()

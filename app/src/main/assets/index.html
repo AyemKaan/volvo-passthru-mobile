@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   ============================================================================
-  Volvo PassThru Mobile — Android USB OTG J2534 Companion
+  Volvo PassThru Mobile v2.3.0 — Android USB OTG J2534 Companion
   Author  : Kaan Yıldırım (Ayem Kaan Yildirim)
   Website : https://kaanyildirim.com/
   Repo    : https://github.com/AyemKaan/volvo-passthru-mobile
@@ -11,89 +11,108 @@
   GPL-3.0 Sec. 7(b): Mandatory attribution — retain Kaan Yıldırım, https://kaanyildirim.com/ & https://github.com/AyemKaan/volvo-passthru-mobile in all copies, UIs & forks.
   ============================================================================
 -->
-<html lang="tr">
+<html lang="en">
 <head>
+<meta name="volvo-csrf-token" content="__VOLVO_CSRF_TOKEN__">
 <meta name="author" content="Kaan Yıldırım — https://kaanyildirim.com/ — https://github.com/AyemKaan/volvo-passthru-mobile">
 <meta name="copyright" content="Copyright (C) 2026 Kaan Yıldırım (https://kaanyildirim.com/) — GNU GPL-3.0">
-<link rel="author" href="https://kaanyildirim.com/">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Volvo PassThru Mobile</title>
+<title>Volvo PassThru Mobile v2.3.0</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;width:100%;min-height:100%;background:#cbd5e1;color:#0f172a;font:13px/1.35 "Segoe UI",Tahoma,Arial,sans-serif;user-select:none}
-button,select{font:inherit;color:#0f172a;background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 100%);border:1px solid #94a3b8;border-radius:3px;font-weight:700;cursor:pointer}
+html,body{margin:0;padding:0;width:100%;min-height:100%;background:#cbd5e1;color:#0f172a;font:12.5px/1.35 "Segoe UI",Tahoma,Arial,sans-serif;user-select:none}
+button,select,input[type="text"],input[type="number"]{font:inherit;color:#0f172a;background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 100%);border:1px solid #94a3b8;border-radius:3px;font-weight:700}
+input[type="text"],input[type="number"]{background:#fff;font-weight:600;padding:0 7px;user-select:text}
+button{cursor:pointer}
 button:active:not(:disabled){background:#cbd5e1}
 button:disabled{opacity:.48;cursor:not-allowed}
-button.primary{background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%);color:#ffffff;border-color:#075985}
-button.primary:active:not(:disabled){background:#0369a1}
-button.success{background:linear-gradient(180deg,#16a34a 0%,#15803d 100%);color:#ffffff;border-color:#166534}
-button.danger{background:linear-gradient(180deg,#b91c1c 0%,#7f1d1d 100%);color:#ffffff;border-color:#450a0a}
+button.primary{background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%);color:#fff;border-color:#075985}
+button.success{background:linear-gradient(180deg,#16a34a 0%,#15803d 100%);color:#fff;border-color:#166534}
+button.danger{background:linear-gradient(180deg,#b91c1c 0%,#7f1d1d 100%);color:#fff;border-color:#450a0a}
+button.amber{background:linear-gradient(180deg,#d97706 0%,#b45309 100%);color:#fff;border-color:#78350f}
 .app{display:flex;flex-direction:column;min-height:100vh;width:100%}
-.topbar{background:#0f172a;color:#f8fafc;padding:8px 10px;border-bottom:2px solid #020617;display:flex;flex-direction:column;gap:7px}
-.top-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brand{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;letter-spacing:.2px}
-.brand-badge{background:#0284c7;color:#fff;padding:2px 7px;font-size:10.5px;font-weight:800;border-radius:2px;letter-spacing:1px}
-.meta-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.5px;line-height:1.2}
-.gpl-pill{background:#16a34a;color:#fff;padding:1.5px 6px;border-radius:2px;font-size:9.5px;font-weight:800;text-decoration:none;letter-spacing:.3px}
-.author-link{color:#38bdf8;font-weight:700;text-decoration:none;border-bottom:1px dotted #38bdf8}
-.meta-link{color:#cbd5e1;font-weight:600;text-decoration:none}
-.meta-link:active,.author-link:active{opacity:.75}
-.meta-sep{color:#475569;font-weight:700}
-.status-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.stat-box{background:#1e293b;border:1px solid #334155;padding:4px 8px;border-radius:3px;font-size:11.5px;display:flex;align-items:center;gap:6px}
-.stat-box strong{font-family:Consolas,"Courier New",monospace;font-size:12px;color:#fff}
-.led{width:9px;height:9px;border-radius:50%;background:#ef4444;display:inline-block;flex-shrink:0}
+.topbar{background:#0f172a;color:#f8fafc;padding:7px 9px;border-bottom:2px solid #020617;display:flex;flex-direction:column;gap:6px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.brand{display:flex;align-items:center;gap:5px;font-weight:700;font-size:13px}
+.brand-badge{background:#0284c7;color:#fff;padding:1.5px 6px;font-size:10px;font-weight:800;border-radius:2px;letter-spacing:.8px}
+.top-actions{display:flex;align-items:center;gap:5px}
+.top-actions button,.top-actions select{height:32px;padding:0 9px;font-size:11.5px}
+.top-actions select{background:#1e293b;color:#f8fafc;border-color:#475569}
+.meta-strip{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10px}
+.gpl-pill{background:#16a34a;color:#fff;padding:1px 5px;border-radius:2px;font-size:9px;font-weight:800;text-decoration:none}
+.author-link{color:#38bdf8;font-weight:700;text-decoration:none}
+.meta-link{color:#cbd5e1;text-decoration:none}
+.status-strip{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.stat-box{background:#1e293b;border:1px solid #334155;padding:3px 7px;border-radius:3px;font-size:10.5px;display:flex;align-items:center;gap:5px}
+.stat-box strong{font-family:Consolas,monospace;font-size:11px;color:#fff}
+.toggle-pill{background:#1e293b;border:1px solid #475569;color:#fde68a;padding:3px 7px;border-radius:3px;font-size:10.5px;font-weight:700;display:flex;align-items:center;gap:4px;cursor:pointer}
+.toggle-pill.active{background:#92400e;border-color:#f59e0b;color:#fff}
+.toggle-pill.wake-on{background:#065f46;border-color:#34d399;color:#fff}
+.toggle-pill input{margin:0;width:13px;height:13px}
+.led{width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block}
 .led.on{background:#22c55e;box-shadow:0 0 6px #22c55e}
-.top-actions{display:flex;align-items:center;gap:6px}
-.top-actions button{height:34px;padding:0 12px;font-size:12px}
-.top-actions select{height:34px;padding:0 8px;background:#1e293b;color:#f8fafc;border-color:#475569;font-size:12px}
-.tabs{background:#cbd5e1;padding:6px 8px 0;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-bottom:1px solid #64748b}
-.tabs button{height:40px;padding:0 8px;border:1px solid #64748b;border-bottom:none;border-radius:3px 3px 0 0;background:#dde3ea;color:#334155;font-weight:700;font-size:13px}
+.tabs{background:#cbd5e1;padding:5px 6px 0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;border-bottom:1px solid #64748b}
+.tabs button{height:38px;padding:0 4px;border:1px solid #64748b;border-bottom:none;border-radius:3px 3px 0 0;background:#dde3ea;color:#334155;font-weight:700;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs button[aria-selected="true"]{background:#f1f5f9;color:#0f172a;border-top:3px solid #0284c7;position:relative;top:1px}
-.workspace{flex:1;background:#f1f5f9;padding:8px;display:flex;flex-direction:column;gap:8px}
-.view{display:flex;flex-direction:column;gap:8px}
+.workspace{flex:1;background:#f1f5f9;padding:7px;display:flex;flex-direction:column;gap:7px}
+.view{display:flex;flex-direction:column;gap:7px}
 .view[hidden]{display:none!important}
-.action-bar{background:#e2e8f0;border:1px solid #94a3b8;border-radius:3px;padding:8px;display:flex;flex-direction:column;gap:7px}
-.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.btn-row-3{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px}
-.btn-row button,.btn-row-3 button{height:40px;font-size:12.5px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mode-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.fast-check{display:flex;align-items:center;gap:7px;font-weight:700;font-size:12.5px;color:#0c4a6e;background:#dbeafe;border:1px solid #93c5fd;padding:5px 9px;border-radius:3px}
-.fast-check input{width:18px;height:18px;margin:0}
-.poll-pill{font-family:Consolas,"Courier New",monospace;font-size:12px;font-weight:700;color:#0f172a;background:#fff;border:1px solid #94a3b8;padding:5px 8px;border-radius:3px}
-.peak-pane{background:#fff;border:1px solid #94a3b8;border-radius:3px;overflow:hidden}
-.pane-head{background:#1e293b;color:#fff;padding:6px 10px;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.pane-head button{height:26px;padding:0 9px;font-size:11px;background:#334155;color:#f8fafc;border-color:#64748b}
-.peak-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#cbd5e1}
-.peak-cell{background:#f8fafc;padding:6px 4px;text-align:center}
-.peak-lbl{font-size:10px;font-weight:700;color:#475569;text-transform:uppercase}
-.peak-val{font-family:Consolas,"Courier New",monospace;font-size:14.5px;font-weight:800;color:#b45309;margin-top:2px}
-.cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.m-card{background:#ffffff;border:1px solid #94a3b8;border-radius:3px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.pane{background:#fff;border:1px solid #94a3b8;border-radius:3px;overflow:hidden}
+.pane-head{background:#1e293b;color:#fff;padding:5px 8px;font-weight:700;font-size:11.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pane-head button,.pane-head select{height:24px;padding:0 7px;font-size:10.5px;background:#334155;color:#f8fafc;border-color:#64748b}
+.action-bar{background:#e2e8f0;border:1px solid #94a3b8;border-radius:3px;padding:7px;display:flex;flex-direction:column;gap:6px}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.btn-row-3{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:5px}
+.btn-row button,.btn-row-3 button{height:36px;font-size:11.5px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode-strip{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.fast-check{display:flex;align-items:center;gap:6px;font-weight:700;font-size:11.5px;color:#0c4a6e;background:#dbeafe;border:1px solid #93c5fd;padding:4px 8px;border-radius:3px}
+.fast-check input{width:16px;height:16px;margin:0}
+.poll-pill{font-family:Consolas,monospace;font-size:11px;font-weight:700;background:#fff;border:1px solid #94a3b8;padding:4px 7px;border-radius:3px}
+.cal-row{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:10.5px}
+.cal-row select,.cal-row input{height:26px;font-size:10.5px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#cbd5e1}
+.mini-cell{background:#f8fafc;padding:5px 3px;text-align:center}
+.mini-lbl{font-size:9.5px;font-weight:700;color:#475569;text-transform:uppercase}
+.mini-val{font-family:Consolas,monospace;font-size:13.5px;font-weight:800;color:#0f172a;margin-top:1px}
+.mini-val.amber{color:#b45309}
+.mini-val.green{color:#15803d}
+.chart-wrap{padding:6px;background:#0f172a}
+.chart-legend{display:flex;justify-content:space-between;font-size:10px;color:#cbd5e1;margin-bottom:3px;font-family:Consolas,monospace}
+#liveChart{width:100%;height:112px;display:block;background:#020617;border-radius:2px}
+.cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.m-card{background:#fff;border:1px solid #94a3b8;border-radius:3px;padding:6px 8px;display:flex;flex-direction:column;gap:1px}
 .m-card.hl{border-color:#0284c7;border-width:1.5px;background:#f0f9ff}
-.m-label{font-size:11px;font-weight:700;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-label{font-size:10.5px;font-weight:700;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-value-row{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
-.m-val{font-family:Consolas,"Courier New",monospace;font-size:23px;font-weight:800;color:#0f172a;line-height:1.15}
-.m-unit{font-size:11.5px;font-weight:700;color:#0284c7}
-.m-sub{font-family:Consolas,"Courier New",monospace;font-size:11px;color:#64748b;min-height:14px}
-.dtc-pane{background:#fff;border:1px solid #94a3b8;border-radius:3px;overflow:hidden}
-.summary-box{background:#f8fafc;border-bottom:1px solid #cbd5e1;padding:8px 10px;font-size:12px;line-height:1.4;color:#1e293b}
-.summary-box strong{color:#0f172a}
-.mod-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.mod-chip{font-family:Consolas,"Courier New",monospace;font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:2px;background:#dcfce7;color:#166534;border:1px solid #86efac}
+.m-val{font-family:Consolas,monospace;font-size:20px;font-weight:800;color:#0f172a;line-height:1.15}
+.m-unit{font-size:10.5px;font-weight:700;color:#0284c7}
+.m-sub{font-family:Consolas,monospace;font-size:10px;color:#64748b;min-height:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.summary-box{background:#f8fafc;border-bottom:1px solid #cbd5e1;padding:7px 8px;font-size:11.5px;line-height:1.38;color:#1e293b}
+.mod-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.mod-chip{font-family:Consolas,monospace;font-size:10px;font-weight:700;padding:2px 5px;border-radius:2px;background:#dcfce7;color:#166534;border:1px solid #86efac}
 .mod-chip.fault{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-th,td{padding:8px 7px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-th{background:#e2e8f0;color:#0f172a;font-weight:700;font-size:11.5px;border-bottom:1px solid #94a3b8}
+.search-row{display:flex;gap:5px;padding:6px 8px;background:#f1f5f9;border-bottom:1px solid #cbd5e1;flex-wrap:wrap}
+.search-row input{flex:1;min-width:130px;height:30px;font-size:11.5px}
+.search-row select,.search-row button{height:30px;padding:0 8px;font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th,td{padding:6px 6px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:#e2e8f0;color:#0f172a;font-weight:700;font-size:10.5px;border-bottom:1px solid #94a3b8}
 tr:nth-child(even) td{background:#f8fafc}
-.mono{font-family:Consolas,"Courier New",monospace}
-.dtc-code{font-family:Consolas,"Courier New",monospace;font-weight:800;color:#b91c1c;white-space:nowrap}
-.dtc-mod{font-family:Consolas,"Courier New",monospace;font-weight:700;color:#334155;white-space:nowrap}
-.empty-ok{text-align:center;color:#15803d;font-weight:700;padding:18px 10px;font-size:13px}
-.empty-idle{text-align:center;color:#64748b;padding:18px 10px;font-size:12.5px}
-.statusbar{background:#0f172a;color:#cbd5e1;border-top:1px solid #020617;padding:5px 10px;font-size:10.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.statusbar .mono{white-space:nowrap;flex-shrink:0}
+.mono{font-family:Consolas,monospace}
+.dtc-code{font-family:Consolas,monospace;font-weight:800;color:#b91c1c;white-space:nowrap}
+.dtc-mod{font-family:Consolas,monospace;font-weight:700;color:#334155;white-space:nowrap}
+.empty-ok{text-align:center;color:#15803d;font-weight:700;padding:12px 8px;font-size:12px}
+.empty-idle{text-align:center;color:#64748b;padding:12px 8px;font-size:11.5px}
+.kv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:7px 8px;font-size:11px}
+.kv-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:2px;padding:4px 6px}
+.kv-k{font-size:9.5px;color:#64748b;font-weight:700;text-transform:uppercase}
+.kv-v{font-family:Consolas,monospace;font-weight:800;color:#0f172a;font-size:11.5px}
+.badge-ro{background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:2px;padding:1px 5px;font-size:9.5px;font-weight:800}
+.badge-ok{background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:2px;padding:1px 5px;font-size:9.5px;font-weight:800}
+.badge-crit{background:#fee2e2;color:#991b1b;padding:0 4px;border-radius:2px;font-size:9px;font-weight:800;margin-left:3px}
+.scroll-box{max-height:290px;overflow-y:auto}
+.statusbar{background:#0f172a;color:#cbd5e1;border-top:1px solid #020617;padding:4px 9px;font-size:10px;display:flex;justify-content:space-between;align-items:center;gap:6px}
 .statusbar #activity{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
@@ -102,12 +121,12 @@ tr:nth-child(even) td{background:#f8fafc}
   <header class="topbar">
     <div class="top-row">
       <div class="brand">
-        <img src="/logo.png" alt="Logo" style="width:24px;height:24px;border-radius:4px;display:block">
+        <img src="/logo.png" alt="Logo" style="width:22px;height:22px;border-radius:4px;display:block">
         <span class="brand-badge">VOLVO</span>
         <span>PassThru Mobile</span>
       </div>
       <div class="top-actions">
-        <button id="btnConnect" class="primary">Bağlan</button>
+        <button id="btnConnect" class="primary">Connect</button>
         <select id="langSelect" aria-label="Language">
           <option value="tr">TR</option>
           <option value="en">EN</option>
@@ -117,244 +136,485 @@ tr:nth-child(even) td{background:#f8fafc}
     <div class="meta-strip">
       <a class="gpl-pill" href="https://github.com/AyemKaan/volvo-passthru-mobile/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
       <a class="author-link" href="https://kaanyildirim.com/" target="_blank" rel="noopener">by Kaan Yıldırım</a>
-      <span class="meta-sep">·</span>
+      <span>·</span>
       <a class="meta-link" href="https://kaanyildirim.com/" target="_blank" rel="noopener">kaanyildirim.com</a>
-      <span class="meta-sep">·</span>
+      <span>·</span>
       <a class="meta-link" href="https://github.com/AyemKaan/volvo-passthru-mobile" target="_blank" rel="noopener">GitHub</a>
     </div>
     <div class="status-strip">
-      <div class="stat-box"><span id="connLed" class="led"></span><strong id="connText">BAĞLI DEĞİL</strong></div>
+      <div class="stat-box"><span id="connLed" class="led"></span><strong id="connText">OFFLINE</strong></div>
       <div class="stat-box"><span>KL30:</span><strong id="kl30Text">-- V</strong></div>
-      <div class="stat-box"><span>HS+MS:</span><strong id="busText">500k / 125k</strong></div>
+      <label id="roPill" class="toggle-pill" title="Read-only session lock"><input id="cbReadOnly" type="checkbox"><span id="lblRo">Read-Only</span></label>
+      <button id="btnWake" type="button" class="toggle-pill" style="padding:3px 7px" title="Keep screen awake">☀ Wake</button>
     </div>
   </header>
 
   <nav class="tabs" aria-label="Modules">
-    <button id="tabBtnLog" aria-selected="true">1. Loglama &amp; Tuning</button>
-    <button id="tabBtnDtc" aria-selected="false">2. Arıza Okuma &amp; Silme</button>
+    <button id="tabBtnLog" aria-selected="true">1. Log &amp; Perf</button>
+    <button id="tabBtnDtc" aria-selected="false">2. DTC &amp; FF</button>
+    <button id="tabBtnCar" aria-selected="false">3. Car &amp; Config</button>
   </nav>
 
   <main class="workspace">
-    <!-- TAB 1: LOGGING & TUNING -->
+    <!-- TAB 1: LOGGING, CHART & PERFORMANCE -->
     <section id="viewLog" class="view">
       <div class="action-bar">
         <div class="btn-row-3">
-          <button id="btnLive" class="success">Canlı Başlat</button>
-          <button id="btnRecord">CSV Kaydet</button>
-          <button id="btnShare" disabled>Paylaş (0)</button>
+          <button id="btnLive" class="success">Start Live</button>
+          <button id="btnRecord">Record CSV</button>
+          <button id="btnShare" disabled>Share (0)</button>
         </div>
         <div class="mode-strip">
           <label class="fast-check">
             <input id="cbFast" type="checkbox" checked>
-            <span id="lblFast">Hızlı Tuning (~50 ms)</span>
+            <span id="lblFast">Fast Tuning (~50 ms)</span>
           </label>
           <span id="pollBadge" class="poll-pill">-- ms · -- Hz</span>
         </div>
+        <div class="cal-row">
+          <span id="lblMass" style="font-weight:700;color:#334155">Mass:</span>
+          <input id="inpMass" type="number" value="1460" min="900" max="2600" style="width:60px">
+          <span style="color:#64748b">kg</span>
+        </div>
       </div>
 
-      <div class="peak-pane">
+      <!-- PERFORMANCE CHRONO -->
+      <div class="pane">
         <div class="pane-head">
-          <span id="lblPeakTitle">Zirve Değerler (Peak)</span>
-          <button id="btnResetPeak">Sıfırla</button>
+          <span id="lblPerfTitle">Performance Chrono &amp; Est. Power</span>
+          <button id="btnResetPerf">Reset</button>
         </div>
-        <div class="peak-grid">
-          <div class="peak-cell"><div class="peak-lbl">Boost</div><div id="pkBoost" class="peak-val">--</div></div>
-          <div class="peak-cell"><div class="peak-lbl">Rail</div><div id="pkRail" class="peak-val">--</div></div>
-          <div class="peak-cell"><div class="peak-lbl">MAF</div><div id="pkMaf" class="peak-val">--</div></div>
-          <div class="peak-cell"><div class="peak-lbl">IAT</div><div id="pkIat" class="peak-val">--</div></div>
+        <div class="grid-4">
+          <div class="mini-cell"><div class="mini-lbl">0–100</div><div id="perf0_100" class="mini-val green">--</div></div>
+          <div class="mini-cell"><div class="mini-lbl">60–100</div><div id="perf60_100" class="mini-val">--</div></div>
+          <div class="mini-cell"><div class="mini-lbl">80–120</div><div id="perf80_120" class="mini-val">--</div></div>
+          <div class="mini-cell"><div id="lblMiniPeakHp" class="mini-lbl">Peak HP</div><div id="perfPeakHp" class="mini-val amber">--</div></div>
         </div>
       </div>
 
+      <!-- LIVE ROLLING CHART -->
+      <div class="pane">
+        <div class="pane-head">
+          <span id="lblChartTitle">Live Chart (120 Samples)</span>
+          <select id="selChartMode">
+            <option id="optChartBoost" value="boost">Boost: Actual vs Target</option>
+            <option id="optChartMaf" value="maf">RPM &amp; MAF (mg/str)</option>
+            <option id="optChartRail" value="rail">Rail (bar) &amp; Pedal (%)</option>
+          </select>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-legend"><span id="legA" style="color:#38bdf8">— Actual (bar)</span><span id="legB" style="color:#f59e0b">— Target (bar)</span></div>
+          <canvas id="liveChart"></canvas>
+        </div>
+      </div>
+
+      <!-- PEAK VALUES -->
+      <div class="pane">
+        <div class="pane-head">
+          <span id="lblPeakTitle">Peak Values</span>
+          <button id="btnResetPeak">Reset</button>
+        </div>
+        <div class="grid-4">
+          <div class="mini-cell"><div class="mini-lbl">Boost</div><div id="pkBoost" class="mini-val amber">--</div></div>
+          <div class="mini-cell"><div class="mini-lbl">Rail</div><div id="pkRail" class="mini-val amber">--</div></div>
+          <div class="mini-cell"><div class="mini-lbl">MAF</div><div id="pkMaf" class="mini-val amber">--</div></div>
+          <div class="mini-cell"><div class="mini-lbl">IAT</div><div id="pkIat" class="mini-val amber">--</div></div>
+        </div>
+      </div>
+
+      <!-- 18 METRIC CARDS -->
       <div class="cards-grid">
-        <div class="m-card hl">
-          <div id="lbl_rpm" class="m-label">Motor Devri (RPM)</div>
-          <div class="m-value-row"><span id="val_rpm" class="m-val">--</span><span class="m-unit">rpm</span></div>
-          <div class="m-sub">PID 0x0C</div>
+        <div class="m-card hl"><div id="lbl_rpm" class="m-label">Engine Speed (RPM)</div><div class="m-value-row"><span id="val_rpm" class="m-val">--</span><span class="m-unit">rpm</span></div><div class="m-sub">0x0C / D2 002D</div></div>
+        <div class="m-card hl"><div id="lbl_gear" class="m-label">Calculated Gear</div><div class="m-value-row"><span id="val_gear_engaged" class="m-val">--</span><span class="m-unit">M5</span></div><div id="sub_power" class="m-sub">Est: -- HP / -- Nm</div></div>
+        <div class="m-card hl"><div id="lbl_boost" class="m-label">Net Boost (Actual)</div><div class="m-value-row"><span id="val_boost_rel_bar" class="m-val">--</span><span class="m-unit">bar</span></div><div id="sub_boost" class="m-sub">Abs: -- mbar</div></div>
+        <div class="m-card hl"><div id="lbl_boost_tgt" class="m-label">Target Boost &amp; Error</div><div class="m-value-row"><span id="val_boost_target_bar" class="m-val">--</span><span class="m-unit">bar</span></div><div id="sub_boost_err" class="m-sub">Err: -- mbar</div></div>
+        <div class="m-card hl"><div id="lbl_rail" class="m-label">Rail Pressure</div><div class="m-value-row"><span id="val_rail_bar" class="m-val">--</span><span class="m-unit">bar</span></div><div class="m-sub">PID 0x23</div></div>
+        <div class="m-card hl"><div id="lbl_maf" class="m-label">MAF Air Flow</div><div class="m-value-row"><span id="val_maf_mg_str" class="m-val">--</span><span class="m-unit">mg/str</span></div><div id="sub_maf" class="m-sub">-- g/s</div></div>
+        <div class="m-card"><div id="lbl_pedal" class="m-label">Accel Pedal (APP)</div><div class="m-value-row"><span id="val_pedal_pos" class="m-val">--</span><span class="m-unit">%</span></div><div class="m-sub">0x49 / D2 0049</div></div>
+        <div class="m-card"><div id="lbl_speed" class="m-label">Vehicle Speed</div><div class="m-value-row"><span id="val_speed_kmh" class="m-val">--</span><span class="m-unit">km/h</span></div><div class="m-sub">0x0D / D2 0032</div></div>
+        <div class="m-card"><div id="lbl_iat" class="m-label">Intake Temp (IAT)</div><div class="m-value-row"><span id="val_intake_temp" class="m-val">--</span><span class="m-unit">°C</span></div><div class="m-sub">0x0F / D2 0038</div></div>
+        <div class="m-card"><div id="lbl_ect" class="m-label">Coolant Temp (ECT)</div><div class="m-value-row"><span id="val_coolant_temp" class="m-val">--</span><span class="m-unit">°C</span></div><div class="m-sub">0x05 / D2 002C</div></div>
+        <div class="m-card"><div id="lbl_amb" class="m-label">Ambient Temp</div><div class="m-value-row"><span id="val_ambient_temp" class="m-val">--</span><span class="m-unit">°C</span></div><div class="m-sub">0x46 / D2 00F3</div></div>
+        <div class="m-card"><div id="lbl_fuel_t" class="m-label">Fuel Temp</div><div class="m-value-row"><span id="val_fuel_temp" class="m-val">--</span><span class="m-unit">°C</span></div><div class="m-sub">D2 0064 / 0062</div></div>
+        <div class="m-card"><div id="lbl_load" class="m-label">Engine Load</div><div class="m-value-row"><span id="val_engine_load" class="m-val">--</span><span class="m-unit">%</span></div><div class="m-sub">PID 0x04</div></div>
+        <div class="m-card"><div id="lbl_egr" class="m-label">EGR Command</div><div class="m-value-row"><span id="val_egr_pct" class="m-val">--</span><span class="m-unit">%</span></div><div class="m-sub">22 0939 / 0x2C</div></div>
+        <div class="m-card"><div id="lbl_baro" class="m-label">Baro Pressure</div><div class="m-value-row"><span id="val_baro_mbar" class="m-val">--</span><span class="m-unit">mbar</span></div><div class="m-sub">0x33 / 22 1442</div></div>
+        <div class="m-card"><div id="lbl_dpf_s" class="m-label">DPF Soot Load</div><div class="m-value-row"><span id="val_dpf_soot_g" class="m-val">--</span><span class="m-unit">g</span></div><div class="m-sub">D2 003F</div></div>
+        <div class="m-card"><div id="lbl_dpf_p" class="m-label">DPF DiffP / EGT</div><div class="m-value-row"><span id="val_dpf_diff_hpa" class="m-val">--</span><span class="m-unit">hPa</span></div><div id="sub_dpf_t" class="m-sub">EGT: -- °C</div></div>
+        <div class="m-card"><div id="lbl_batt" class="m-label">Battery Voltage</div><div class="m-value-row"><span id="val_battery_voltage" class="m-val">--</span><span class="m-unit">V</span></div><div class="m-sub">VBATT / 22 1172</div></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DTC READ, FREEZE-FRAME & OFFLINE 11,167 CATALOG SEARCH -->
+    <section id="viewDtc" class="view" hidden>
+      <div class="action-bar">
+        <div class="btn-row-3">
+          <button id="btnScan" class="primary">Scan 16 Mod</button>
+          <button id="btnFreeze" class="amber">Freeze-Frame</button>
+          <button id="btnClear" class="danger">Clear DTCs</button>
         </div>
-        <div class="m-card hl">
-          <div id="lbl_boost" class="m-label">Net Turbo (Boost)</div>
-          <div class="m-value-row"><span id="val_boost_rel_bar" class="m-val">--</span><span class="m-unit">bar</span></div>
-          <div id="sub_boost" class="m-sub">Mutlak: -- mbar</div>
+      </div>
+
+      <div id="ffPane" class="pane" hidden>
+        <div class="pane-head"><span id="lblFfTitle">Freeze-Frame Snapshot (OBD Mode 02)</span><span id="ffCodeBadge" class="mono">--</span></div>
+        <div id="ffBody" class="kv-grid"></div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head"><span id="lblDtcTitle">Trouble Codes (OBD-II + Volvo D2 / PJB 0x4F)</span><span id="dtcCountBadge" class="mono">0 DTC</span></div>
+        <div id="dtcSummary" class="summary-box">Connect Teensy 4.0 via USB OTG to scan all modules.</div>
+        <table>
+          <thead><tr><th style="width:92px" id="thCode">Code</th><th style="width:52px" id="thMod">Mod</th><th id="thDesc">Description</th></tr></thead>
+          <tbody id="dtcBody"><tr><td colspan="3" class="empty-idle" id="dtcEmptyText">No scan performed yet.</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head"><span id="lblSearchTitle">Offline Volvo DTC Search</span><span id="catCountBadge" class="mono">--</span></div>
+        <div class="search-row">
+          <select id="dtcModFilter">
+            <option id="optModAll" value="ALL">ALL</option><option value="ECM">ECM</option><option value="CEM">CEM</option>
+            <option value="DIM">DIM</option><option value="BCM">BCM</option><option value="ADM">ADM</option>
+            <option value="SRS">SRS</option><option value="CCM">CCM</option><option value="DDM">DDM</option>
+            <option value="PDM">PDM</option><option value="SWM">SWM</option><option value="PAM">PAM</option>
+          </select>
+          <input id="inpDtcQuery" type="text" placeholder="CEM-1A53, P0234, turbo...">
+          <button id="btnDtcSearch" class="primary">Search</button>
         </div>
-        <div class="m-card hl">
-          <div id="lbl_rail" class="m-label">Rail Basıncı</div>
-          <div class="m-value-row"><span id="val_rail_bar" class="m-val">--</span><span class="m-unit">bar</span></div>
-          <div class="m-sub">PID 0x23</div>
-        </div>
-        <div class="m-card hl">
-          <div id="lbl_maf" class="m-label">MAF Hava Akışı</div>
-          <div class="m-value-row"><span id="val_maf_mg_str" class="m-val">--</span><span class="m-unit">mg/str</span></div>
-          <div id="sub_maf" class="m-sub">-- g/s · 0x10 / 22 0010</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_pedal" class="m-label">Gaz Pedalı (APP)</div>
-          <div class="m-value-row"><span id="val_pedal_pos" class="m-val">--</span><span class="m-unit">%</span></div>
-          <div class="m-sub">0x49 / D2 0049</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_speed" class="m-label">Araç Hızı</div>
-          <div class="m-value-row"><span id="val_speed_kmh" class="m-val">--</span><span class="m-unit">km/h</span></div>
-          <div class="m-sub">PID 0x0D</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_iat" class="m-label">Emme Havası (IAT)</div>
-          <div class="m-value-row"><span id="val_intake_temp" class="m-val">--</span><span class="m-unit">°C</span></div>
-          <div class="m-sub">PID 0x0F</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_ect" class="m-label">Su Sıcaklığı (ECT)</div>
-          <div class="m-value-row"><span id="val_coolant_temp" class="m-val">--</span><span class="m-unit">°C</span></div>
-          <div class="m-sub">PID 0x05</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_load" class="m-label">Motor Yükü</div>
-          <div class="m-value-row"><span id="val_engine_load" class="m-val">--</span><span class="m-unit">%</span></div>
-          <div class="m-sub">PID 0x04</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_egr" class="m-label">EGR Komutu</div>
-          <div class="m-value-row"><span id="val_egr_pct" class="m-val">--</span><span class="m-unit">%</span></div>
-          <div class="m-sub">22 0939 / 0x2C</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_baro" class="m-label">Baro Basıncı</div>
-          <div class="m-value-row"><span id="val_baro_mbar" class="m-val">--</span><span class="m-unit">mbar</span></div>
-          <div class="m-sub">0x33 / 22 1442</div>
-        </div>
-        <div class="m-card">
-          <div id="lbl_batt" class="m-label">Akü Voltajı</div>
-          <div class="m-value-row"><span id="val_battery_voltage" class="m-val">--</span><span class="m-unit">V</span></div>
-          <div class="m-sub">VBATT / 22 1172</div>
+        <div class="scroll-box">
+          <table>
+            <tbody id="dtcSearchBody"><tr><td colspan="3" class="empty-idle" id="lblSearchHint">Enter a code or keyword and tap Search (100% offline).</td></tr></tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: DTC READ & CLEAR -->
-    <section id="viewDtc" class="view" hidden>
+    <!-- TAB 3: VEHICLE INFO, 16-MODULE IDENT & PIN-FREE P1 CARCONFIG -->
+    <section id="viewCar" class="view" hidden>
       <div class="action-bar">
-        <div class="btn-row">
-          <button id="btnScan" class="primary">16 Modül Tara (HS+MS)</button>
-          <button id="btnClear" class="danger">Komple Arıza Sil</button>
+        <div class="btn-row-3">
+          <button id="btnReadVin" class="primary">Read VIN</button>
+          <button id="btnReadIdent" class="success">16-Mod ECU ID</button>
+          <button id="btnReadCc" class="amber">CarConfig (B9 FC)</button>
         </div>
       </div>
 
-      <div class="dtc-pane">
+      <div class="pane">
+        <div class="pane-head"><span id="lblVehTitle">Vehicle Profile (Read-Only · VIN 0xB9/22/09)</span><span id="vehPlatBadge" class="mono">--</span></div>
+        <div id="vehGrid" class="kv-grid">
+          <div class="kv-item" style="grid-column:span 2"><div class="kv-k">VIN</div><div id="vVin" class="kv-v">--</div></div>
+          <div class="kv-item"><div id="lblKvModel" class="kv-k">Model</div><div id="vModel" class="kv-v">--</div></div>
+          <div class="kv-item"><div id="lblKvYearEng" class="kv-k">Year / Engine</div><div id="vYearEng" class="kv-v">--</div></div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head"><span id="lblIdentTitle">ECU Hardware / Software Identities</span><span id="identCount" class="mono">0</span></div>
+        <div class="scroll-box">
+          <table>
+            <thead><tr><th id="thIdMod">Module</th><th id="thIdBus">Bus</th><th id="thIdPn">Part No / Node</th><th id="thIdSw">SW / Protocol</th></tr></thead>
+            <tbody id="identBody"><tr><td colspan="4" class="empty-idle" id="identEmptyText">Not read yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pane">
         <div class="pane-head">
-          <span id="lblDtcTitle">Arıza Kodları (OBD-II + Volvo D2)</span>
-          <span id="dtcCountBadge" class="mono">0 DTC</span>
+          <span id="lblCcTitle">P1 CarConfig (142 B · PIN-Free · Read-Only)</span>
+          <div style="display:flex;gap:4px;align-items:center">
+            <span id="ccBadge" class="mono">--</span>
+            <button id="btnShareCc" disabled>JSON</button>
+          </div>
         </div>
-        <div id="dtcSummary" class="summary-box">
-          Teensy 4.0 USB OTG bağlandığında tüm modülleri (HS+MS) ve motor OBD-II kodlarını tarayabilirsiniz.
+        <div class="search-row">
+          <input id="inpCcFilter" type="text" placeholder="DRL, Cruise, Tyre, Byte 35...">
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th style="width:94px" id="thCode">Kod</th>
-              <th style="width:54px" id="thMod">Modül</th>
-              <th id="thDesc">Açıklama</th>
-            </tr>
-          </thead>
-          <tbody id="dtcBody">
-            <tr><td colspan="3" class="empty-idle" id="dtcEmptyText">Henüz tarama yapılmadı.</td></tr>
-          </tbody>
-        </table>
+        <div class="scroll-box">
+          <table>
+            <thead><tr><th id="thCcByte" style="width:52px">Byte</th><th id="thCcParam">Parameter</th><th id="thCcVal">Value</th></tr></thead>
+            <tbody id="ccBody"><tr><td colspan="3" class="empty-idle" id="ccEmptyText">Tap "CarConfig (B9 FC)" to read.</td></tr></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="statusbar">
-    <span id="activity">Hazır · Teensy USB OTG bekleniyor</span>
-    <span class="mono">v2.2.0 · <a href="https://github.com/AyemKaan/volvo-passthru-mobile/blob/main/LICENSE" target="_blank" rel="noopener" style="color:#4ade80;text-decoration:none">GPL-3.0</a></span>
+    <span id="activity">Ready · Waiting for Teensy USB OTG</span>
+    <span class="mono">v2.3.0 · <a href="https://github.com/AyemKaan/volvo-passthru-mobile/blob/main/LICENSE" target="_blank" rel="noopener" style="color:#4ade80;text-decoration:none">GPL-3.0</a></span>
   </footer>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
+const escapeHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const getCsrf = () => { const m = document.querySelector('meta[name="volvo-csrf-token"]'); return m ? m.content : ''; };
 
 const i18n = {
   tr: {
-    connect: 'Bağlan', disconnect: 'Kes',
-    online: 'BAĞLI', offline: 'BAĞLI DEĞİL',
-    tabLog: '1. Loglama & Tuning', tabDtc: '2. Arıza Okuma & Silme',
-    liveStart: 'Canlı Başlat', liveStop: 'Durdur',
-    recStart: 'CSV Kaydet', recStop: 'Kaydı Bitir',
-    share: n => `Paylaş (${n})`,
-    fastLabel: 'Hızlı Tuning (~50 ms)',
-    peakTitle: 'Zirve Değerler (Peak)', reset: 'Sıfırla',
-    rpm: 'Motor Devri (RPM)', boost: 'Net Turbo (Boost)', rail: 'Rail Basıncı',
-    maf: 'MAF Hava Akışı', pedal: 'Gaz Pedalı (APP)', speed: 'Araç Hızı',
-    iat: 'Emme Havası (IAT)', ect: 'Su Sıcaklığı (ECT)', load: 'Motor Yükü',
-    egr: 'EGR Komutu', baro: 'Baro Basıncı', batt: 'Akü Voltajı',
-    absLbl: v => `Mutlak: ${v} mbar`,
-    scanBtn: '16 Modül Tara (HS+MS)', clearBtn: 'Komple Arıza Sil',
-    dtcTitle: 'Arıza Kodları (OBD-II + Volvo D2)',
-    thCode: 'Kod', thMod: 'Modül', thDesc: 'Açıklama',
-    dtcIdle: 'Henüz tarama yapılmadı.',
-    dtcNone: 'Arıza kodu yok (Temiz).',
-    dtcHint: 'Teensy 4.0 USB OTG bağlandığında tüm modülleri (HS+MS) ve motor OBD-II kodlarını tarayabilirsiniz.',
-    scanning: 'OBD-II + 16 Volvo modülü taranıyor...',
-    clearing: 'Tüm modüllerden arıza kodları siliniyor...',
-    confirmClear: 'Tüm modüllerdeki (OBD-II ECM + Volvo HS/MS-CAN) arıza kodları silinecek. Onaylıyor musunuz?',
-    readyWait: 'Hazır · Teensy USB OTG bekleniyor',
-    readyConn: 'Teensy 4.0 bağlandı · HS 500k + MS 125k hazır',
-    notConnAlert: 'Önce Teensy 4.0 USB OTG bağlayın.'
+    connect:'Bağlan', disconnect:'Kes', connecting:'Teensy bağlanıyor...', online:'BAĞLI', offline:'BAĞLI DEĞİL',
+    ro:'Salt-Okunur', roTitle:'Salt-okunur oturum kilidi', wakeBtn:'☀ Ekran Açık', wakeTitle:'Ekranı sürekli açık tut',
+    tabLog:'1. Log & Perf', tabDtc:'2. Arıza & FF', tabCar:'3. Araç & Config',
+    liveStart:'Canlı Başlat', liveStop:'Durdur', recStart:'CSV Kaydet', recStop:'Kaydı Bitir',
+    share:n=>`Paylaş (${n})`, fastLabel:'Hızlı Tuning (~50 ms)', massLbl:'Kütle:',
+    perfTitle:'Performans Kronometresi & Güç Tahmini', miniPeakHp:'Zirve HP',
+    chartTitle:'Canlı Grafik (120 Örnek)',
+    optChartBoost:'Turbo: Gerçek vs Hedef', optChartMaf:'Devir (RPM) & MAF (mg/str)', optChartRail:'Rail (bar) & Pedal (%)',
+    legActual:'— Gerçek (bar)', legTarget:'— Hedef (bar)', legRpm:'— RPM', legMaf:'— MAF (mg/str)', legRail:'— Rail (bar)', legPedal:'— Pedal (%)',
+    peakTitle:'Zirve Değerler (Peak)', reset:'Sıfırla',
+    rpm:'Motor Devri (RPM)', gear:'Hesaplanan Vites', boost:'Net Turbo (Actual)', boost_tgt:'Hedef Turbo & Sapma',
+    rail:'Rail Basıncı', maf:'MAF Hava Akışı', pedal:'Gaz Pedalı (APP)', speed:'Araç Hızı',
+    iat:'Emme Havası (IAT)', ect:'Su Sıcaklığı (ECT)', amb:'Dış Ortam Sıcaklığı', fuel_t:'Mazot Sıcaklığı',
+    load:'Motor Yükü', egr:'EGR Komutu', baro:'Baro Basıncı', dpf_s:'DPF Kurum Yükü', dpf_p:'DPF FarkB / EGT', batt:'Akü Voltajı',
+    subPowerIdle:'Tahmini: -- HP / -- Nm', subPeak:'Zirve', subAbs:'Mutlak', subErr:'Sapma',
+    scanBtn:'16 Modül Tara', ffBtn:'Freeze-Frame', clearBtn:'Arıza Sil',
+    ffTitle:'Arıza Anı Verisi (Freeze-Frame Mode 02)', ffSpeed:'Hız', ffEctLoad:'Su / Yük', ffRailMap:'Rail / MAP',
+    noFreezeFrame:'Kayıtlı Freeze-Frame verisi bulunamadı.',
+    dtcTitle:'Arıza Kodları (OBD-II + Volvo D2 / PJB 0x4F)',
+    dtcSummaryIdle:'Teensy 4.0 USB OTG bağlandığında tüm modülleri tarayabilirsiniz.',
+    respondedMods:'Yanıt veren modüller', modulesWord:'modül',
+    thCode:'Kod', thMod:'Modül', thDesc:'Açıklama',
+    dtcNone:'Arıza kodu yok (Temiz).', dtcIdle:'Henüz tarama yapılmadı.',
+    scanning:'OBD-II + 16 Volvo modülü (+PJB 0x4F) taranıyor...',
+    clearing:'Tüm modüllerden arıza kodları siliniyor...',
+    confirmClear:'Tüm modüllerdeki (OBD-II ECM + Volvo HS/MS-CAN) arıza kodları silinecek. Onaylıyor musunuz?',
+    roLockedAlert:'Salt-okunur kilit aktif; arıza silme engellendi.',
+    clearedModules:n=>`Silinen (${n}):`, clearedHint:'Silindi. Doğrulamak için tekrar tarayın.',
+    searchTitle:'Çevrimdışı Volvo DTC Arama', optModAll:'TÜMÜ', searchBtn:'Ara',
+    searchPh:'CEM-1A53, P0234, turbo...',
+    searchHint:"Kod veya kelime yazıp Ara'ya basın (internet gerekmez).",
+    noSearchResults:'Eşleşen DTC bulunamadı.',
+    btnReadVin:'VIN Oku', btnReadIdent:'16 Modül Kimlik', btnReadCc:'CarConfig (B9 FC)',
+    vehTitle:'Araç Profili (Salt-Okunur · VIN 0xB9/22/09)', kvModel:'Model', kvYearEng:'Yıl / Motor',
+    vinReadFailed:'VIN okunamadı.',
+    identTitle:'ECU Donanım / Yazılım Kimlikleri',
+    thIdMod:'Modül', thIdBus:'Hat', thIdPn:'Parça No / Adres', thIdSw:'SW / Protokol',
+    identIdle:'Henüz okunmadı.', readingModules:'Modüller okunuyor...', noModulesResp:'Yanıt veren modül yok.',
+    ccTitle:"P1 CarConfig (142 B · PIN'siz · Salt-Okunur)",
+    ccFilterPh:'DRL, Cruise, Lastik, Byte 35...',
+    thCcByte:'Bayt', thCcParam:'Parametre', thCcVal:'Değer',
+    ccIdle:'Okumak için "CarConfig (B9 FC)" butonuna basın.',
+    readingCc:'2x ardışık B9 FC okunuyor...', ccReadFailed:'CarConfig okunamadı.', noMatch:'Eşleşen parametre yok.',
+    errGeneric:'Hata',
+    readyWait:'Hazır · Teensy USB OTG bekleniyor', readyConn:'Teensy 4.0 bağlandı · HS 500k + MS 125k',
+    notConnAlert:'Önce Teensy 4.0 USB OTG bağlayın.'
   },
   en: {
-    connect: 'Connect', disconnect: 'Disconnect',
-    online: 'ONLINE', offline: 'OFFLINE',
-    tabLog: '1. Logging & Tuning', tabDtc: '2. DTC Read & Clear',
-    liveStart: 'Start Live', liveStop: 'Stop',
-    recStart: 'Record CSV', recStop: 'Stop CSV',
-    share: n => `Share (${n})`,
-    fastLabel: 'Fast Tuning (~50 ms)',
-    peakTitle: 'Peak Values', reset: 'Reset',
-    rpm: 'Engine Speed (RPM)', boost: 'Net Boost', rail: 'Rail Pressure',
-    maf: 'MAF Air Flow', pedal: 'Accel Pedal (APP)', speed: 'Vehicle Speed',
-    iat: 'Intake Temp (IAT)', ect: 'Coolant Temp (ECT)', load: 'Engine Load',
-    egr: 'EGR Command', baro: 'Baro Pressure', batt: 'Battery Voltage',
-    absLbl: v => `Abs: ${v} mbar`,
-    scanBtn: 'Scan 16 Modules (HS+MS)', clearBtn: 'Clear All DTCs',
-    dtcTitle: 'Trouble Codes (OBD-II + Volvo D2)',
-    thCode: 'Code', thMod: 'Mod', thDesc: 'Description',
-    dtcIdle: 'No scan yet.',
-    dtcNone: 'No trouble codes found (Clean).',
-    dtcHint: 'Connect Teensy 4.0 via USB OTG to scan all HS/MS modules and engine OBD-II codes.',
-    scanning: 'Scanning OBD-II + 16 Volvo modules...',
-    clearing: 'Clearing DTCs across all modules...',
-    confirmClear: 'Clear trouble codes across OBD-II ECM and all Volvo HS/MS-CAN modules?',
-    readyWait: 'Ready · Waiting for Teensy USB OTG',
-    readyConn: 'Teensy 4.0 connected · HS 500k + MS 125k ready',
-    notConnAlert: 'Connect Teensy 4.0 via USB OTG first.'
+    connect:'Connect', disconnect:'Disconnect', connecting:'Connecting Teensy...', online:'ONLINE', offline:'OFFLINE',
+    ro:'Read-Only', roTitle:'Read-only session lock', wakeBtn:'☀ Wake', wakeTitle:'Keep screen awake',
+    tabLog:'1. Log & Perf', tabDtc:'2. DTC & FF', tabCar:'3. Car & Config',
+    liveStart:'Start Live', liveStop:'Stop', recStart:'Record CSV', recStop:'Stop CSV',
+    share:n=>`Share (${n})`, fastLabel:'Fast Tuning (~50 ms)', massLbl:'Mass:',
+    perfTitle:'Performance Chrono & Est. Power', miniPeakHp:'Peak HP',
+    chartTitle:'Live Chart (120 Samples)',
+    optChartBoost:'Boost: Actual vs Target', optChartMaf:'RPM & MAF (mg/str)', optChartRail:'Rail (bar) & Pedal (%)',
+    legActual:'— Actual (bar)', legTarget:'— Target (bar)', legRpm:'— RPM', legMaf:'— MAF (mg/str)', legRail:'— Rail (bar)', legPedal:'— Pedal (%)',
+    peakTitle:'Peak Values', reset:'Reset',
+    rpm:'Engine Speed (RPM)', gear:'Calculated Gear', boost:'Net Boost (Actual)', boost_tgt:'Target Boost & Error',
+    rail:'Rail Pressure', maf:'MAF Air Flow', pedal:'Accel Pedal (APP)', speed:'Vehicle Speed',
+    iat:'Intake Temp (IAT)', ect:'Coolant Temp (ECT)', amb:'Ambient Temp', fuel_t:'Fuel Temp',
+    load:'Engine Load', egr:'EGR Command', baro:'Baro Pressure', dpf_s:'DPF Soot Load', dpf_p:'DPF DiffP / EGT', batt:'Battery Voltage',
+    subPowerIdle:'Est: -- HP / -- Nm', subPeak:'Peak', subAbs:'Abs', subErr:'Err',
+    scanBtn:'Scan 16 Mod', ffBtn:'Freeze-Frame', clearBtn:'Clear DTCs',
+    ffTitle:'Freeze-Frame Snapshot (OBD Mode 02)', ffSpeed:'Speed', ffEctLoad:'ECT / Load', ffRailMap:'Rail / MAP',
+    noFreezeFrame:'No stored Freeze-Frame snapshot found.',
+    dtcTitle:'Trouble Codes (OBD-II + Volvo D2 / PJB 0x4F)',
+    dtcSummaryIdle:'Connect Teensy 4.0 via USB OTG to scan all modules.',
+    respondedMods:'Responded modules', modulesWord:'modules',
+    thCode:'Code', thMod:'Mod', thDesc:'Description',
+    dtcNone:'No trouble codes found (Clean).', dtcIdle:'No scan performed yet.',
+    scanning:'Scanning OBD-II + 16 Volvo modules (+PJB 0x4F)...',
+    clearing:'Clearing DTCs across all modules...',
+    confirmClear:'Clear trouble codes across OBD-II ECM and all Volvo HS/MS-CAN modules?',
+    roLockedAlert:'Read-Only lock is active; DTC clearing is blocked.',
+    clearedModules:n=>`Cleared (${n}):`, clearedHint:'Cleared. Scan again to verify.',
+    searchTitle:'Offline Volvo DTC Search', optModAll:'ALL', searchBtn:'Search',
+    searchPh:'CEM-1A53, P0234, turbo...',
+    searchHint:'Enter a code or keyword and tap Search (100% offline).',
+    noSearchResults:'No matching DTCs found.',
+    btnReadVin:'Read VIN', btnReadIdent:'16-Mod ECU ID', btnReadCc:'CarConfig (B9 FC)',
+    vehTitle:'Vehicle Profile (Read-Only · VIN 0xB9/22/09)', kvModel:'Model', kvYearEng:'Year / Engine',
+    vinReadFailed:'Could not read VIN.',
+    identTitle:'ECU Hardware / Software Identities',
+    thIdMod:'Module', thIdBus:'Bus', thIdPn:'Part No / Node', thIdSw:'SW / Protocol',
+    identIdle:'Not read yet.', readingModules:'Reading modules...', noModulesResp:'No responding modules.',
+    ccTitle:'P1 CarConfig (142 B · PIN-Free · Read-Only)',
+    ccFilterPh:'DRL, Cruise, Tyre, Byte 35...',
+    thCcByte:'Byte', thCcParam:'Parameter', thCcVal:'Value',
+    ccIdle:'Tap "CarConfig (B9 FC)" to read.',
+    readingCc:'Reading 2x consecutive B9 FC...', ccReadFailed:'Could not read CarConfig.', noMatch:'No matching parameters.',
+    errGeneric:'Error',
+    readyWait:'Ready · Waiting for Teensy USB OTG', readyConn:'Teensy 4.0 connected · HS 500k + MS 125k',
+    notConnAlert:'Connect Teensy 4.0 via USB OTG first.'
   }
 };
 
 const _qLang = new URLSearchParams(location.search).get('lang');
-let lang = (_qLang === 'en' || _qLang === 'tr')
-  ? _qLang
-  : ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
+let lang = (_qLang === 'en' || _qLang === 'tr') ? _qLang : ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
 $('langSelect').value = lang;
-let connected = false;
-let liveOn = false;
-let liveTimer = null;
-let recording = false;
-let csvStartMs = 0;
-let csvRows = [];
+
+let connected = false, liveOn = false, liveTimer = null, recording = false, wakeManual = false;
+let readOnlySession = false, hwReadOnlyLatched = false;
+let csvStartMs = 0, csvRows = [], currentFw = '';
 let peaks = { boost: null, rail: null, maf: null, iat: null };
-let lastDtcs = [];
-let lastResponded = [];
-let currentFw = '';
+let chartBuf = [];
+let lastLiveMetrics = null, lastLivePwr = null;
+let dtcState = 'idle', lastDtcs = [], lastResponded = [], lastClearedMods = [];
+let lastFfSnapshot = null, lastSearchResults = null;
+let identState = 'idle', lastIdentModules = [], identErrMsg = '';
+let ccState = 'idle', lastCcData = null, ccErrMsg = '';
+let activityMode = 'status';
+
+// Performance Chrono state
+let perf = { t0: null, t60: null, t80: null, t100: null, t120: null, best0_100: null, best60_100: null, best80_120: null, peakHp: 0, peakNm: 0, prevSpd: null, prevTs: null };
 
 const tr = () => i18n[lang];
 
-async function api(endpoint, body = null) {
+async function api(endpoint, body = {}) {
   try {
-    const opt = body === null
-      ? { method: 'GET' }
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-    const r = await fetch('/api/' + endpoint, opt);
-    return await r.json();
+    const r = await fetch('/api/' + endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Volvo-Token': getCsrf() },
+      body: JSON.stringify({ lang, ...(body || {}) })
+    });
+    const j = await r.json();
+    if (j && j.dtcCatalogCount && $('catCountBadge')) $('catCountBadge').textContent = `${j.dtcCatalogCount} DTC`;
+    if (j && (j.readOnlySession === true || j.hardwareReadOnlyLatched === true)) {
+      syncReadOnly(true, !!j.hardwareReadOnlyLatched);
+    }
+    return j;
   } catch (e) {
     return { success: false, error: e.message || 'API error' };
+  }
+}
+
+function syncWakeLock() {
+  const want = wakeManual || liveOn || recording;
+  if (window.AndroidBridge && typeof window.AndroidBridge.setKeepScreenOn === 'function') {
+    window.AndroidBridge.setKeepScreenOn(!!want);
+  }
+  $('btnWake').className = want ? 'toggle-pill wake-on' : 'toggle-pill';
+}
+
+function syncReadOnly(ro, hw) {
+  readOnlySession = !!ro;
+  hwReadOnlyLatched = !!hw;
+  $('cbReadOnly').checked = readOnlySession;
+  $('cbReadOnly').disabled = hwReadOnlyLatched;
+  $('roPill').className = readOnlySession ? 'toggle-pill active' : 'toggle-pill';
+  $('btnClear').disabled = readOnlySession;
+}
+
+function refreshMetricSubs() {
+  const t = tr();
+  const m = lastLiveMetrics;
+  if (lastLivePwr && lastLivePwr.estHp) {
+    $('sub_power').textContent = `~${lastLivePwr.estHp.toFixed(0)} HP / ${lastLivePwr.estNm.toFixed(0)} Nm`;
+  } else if (perf.peakHp > 0) {
+    $('sub_power').textContent = `${t.subPeak}: ${perf.peakHp.toFixed(0)} HP`;
+  } else {
+    $('sub_power').textContent = t.subPowerIdle;
+  }
+  $('sub_boost').textContent = `${t.subAbs}: ${m && m.boost_abs_mbar !== null && m.boost_abs_mbar !== undefined ? m.boost_abs_mbar : '--'} mbar`;
+  const errV = (m && m.boost_err_mbar !== null && m.boost_err_mbar !== undefined)
+    ? ((m.boost_err_mbar > 0 ? '+' : '') + m.boost_err_mbar)
+    : '--';
+  $('sub_boost_err').textContent = `${t.subErr}: ${errV} mbar`;
+}
+
+function renderFreezeFrame(s) {
+  if (!s) { $('ffPane').hidden = true; return; }
+  const t = tr();
+  $('ffPane').hidden = false;
+  $('ffCodeBadge').textContent = s.code || '--';
+  const d = lang === 'tr' ? (s.descTr || s.descEn) : (s.descEn || s.descTr);
+  $('ffBody').innerHTML =
+    `<div class="kv-item" style="grid-column:span 2"><div class="kv-k">DTC</div><div class="kv-v">${escapeHtml(s.code)} — ${escapeHtml(d || '')}</div></div>` +
+    `<div class="kv-item"><div class="kv-k">RPM</div><div class="kv-v">${escapeHtml(s.rpm ?? '--')} rpm</div></div>` +
+    `<div class="kv-item"><div class="kv-k">${escapeHtml(t.ffSpeed)}</div><div class="kv-v">${escapeHtml(s.speed_kmh ?? '--')} km/h</div></div>` +
+    `<div class="kv-item"><div class="kv-k">${escapeHtml(t.ffEctLoad)}</div><div class="kv-v">${escapeHtml(s.coolant_temp ?? '--')} °C / ${escapeHtml(s.load_pct ?? '--')}%</div></div>` +
+    `<div class="kv-item"><div class="kv-k">${escapeHtml(t.ffRailMap)}</div><div class="kv-v">${escapeHtml(s.fuel_pressure_bar ?? '--')} bar / ${escapeHtml(s.map_mbar ?? '--')} mbar</div></div>`;
+}
+
+function renderDtcState() {
+  const t = tr();
+  if (dtcState === 'scanned') {
+    renderDtcs(lastResponded, lastDtcs);
+  } else if (dtcState === 'cleared') {
+    $('dtcCountBadge').textContent = '0 DTC';
+    $('dtcSummary').innerHTML = `<strong>${escapeHtml(t.clearedModules(lastClearedMods.length))}</strong> ${escapeHtml(lastClearedMods.join(', '))}`;
+    $('dtcBody').innerHTML = `<tr><td colspan="3" class="empty-ok">${escapeHtml(t.clearedHint)}</td></tr>`;
+  } else if (dtcState === 'scanning') {
+    $('dtcSummary').textContent = t.scanning;
+  } else {
+    $('dtcSummary').textContent = t.dtcSummaryIdle;
+    $('dtcBody').innerHTML = `<tr><td colspan="3" class="empty-idle">${escapeHtml(t.dtcIdle)}</td></tr>`;
+  }
+}
+
+function renderSearchResults() {
+  const t = tr();
+  const tb = $('dtcSearchBody');
+  tb.innerHTML = '';
+  if (lastSearchResults === null) {
+    tb.innerHTML = `<tr><td colspan="3" class="empty-idle">${escapeHtml(t.searchHint)}</td></tr>`;
+    return;
+  }
+  if (lastSearchResults.length === 0) {
+    tb.innerHTML = `<tr><td colspan="3" class="empty-idle">${escapeHtml(t.noSearchResults)}</td></tr>`;
+    return;
+  }
+  lastSearchResults.forEach(d => {
+    const row = document.createElement('tr');
+    const desc = lang === 'tr' ? (d.descTr || d.descEn) : (d.descEn || d.descTr);
+    row.innerHTML = `<td class="dtc-code">${escapeHtml(d.code)}</td><td class="dtc-mod">${escapeHtml(d.module)}</td><td>${escapeHtml(desc)}</td>`;
+    tb.appendChild(row);
+  });
+}
+
+function renderIdentState() {
+  const t = tr();
+  const tb = $('identBody');
+  tb.innerHTML = '';
+  if (identState === 'reading') {
+    tb.innerHTML = `<tr><td colspan="4" class="empty-idle">${escapeHtml(t.readingModules)}</td></tr>`;
+  } else if (identState === 'loaded') {
+    $('identCount').textContent = String(lastIdentModules.length);
+    if (lastIdentModules.length === 0) {
+      tb.innerHTML = `<tr><td colspan="4" class="empty-idle">${escapeHtml(t.noModulesResp)}</td></tr>`;
+      return;
+    }
+    lastIdentModules.forEach(m => {
+      const trEl = document.createElement('tr');
+      trEl.innerHTML = `<td class="dtc-mod">${escapeHtml(m.module)}</td><td class="mono">${escapeHtml(m.bus)}</td><td class="mono"><strong>${escapeHtml(m.partNumber)}</strong><br><span style="font-size:9.5px;color:#64748b">${escapeHtml(m.hwInfo)}</span></td><td class="mono" style="font-size:10px">${escapeHtml(m.swInfo || m.protocol)}</td>`;
+      tb.appendChild(trEl);
+    });
+  } else if (identState === 'error') {
+    tb.innerHTML = `<tr><td colspan="4" class="empty-idle">${escapeHtml(identErrMsg || t.errGeneric)}</td></tr>`;
+  } else {
+    tb.innerHTML = `<tr><td colspan="4" class="empty-idle">${escapeHtml(t.identIdle)}</td></tr>`;
+  }
+}
+
+function renderCcState() {
+  const t = tr();
+  if (ccState === 'reading') {
+    $('ccBody').innerHTML = `<tr><td colspan="3" class="empty-idle">${escapeHtml(t.readingCc)}</td></tr>`;
+  } else if (ccState === 'loaded' && lastCcData) {
+    renderCarConfigRows(lastCcData.rows || []);
+  } else if (ccState === 'error') {
+    $('ccBody').innerHTML = `<tr><td colspan="3" class="empty-idle">${escapeHtml(ccErrMsg || t.ccReadFailed)}</td></tr>`;
+  } else {
+    $('ccBody').innerHTML = `<tr><td colspan="3" class="empty-idle">${escapeHtml(t.ccIdle)}</td></tr>`;
+  }
+}
+
+function refreshActivityText() {
+  const t = tr();
+  if (activityMode === 'scan') {
+    $('activity').textContent = `${lastResponded.length} ${t.modulesWord} · ${lastDtcs.length} DTC`;
+  } else if (activityMode === 'status') {
+    $('activity').textContent = connected ? (t.readyConn + (currentFw ? ` (${currentFw.split(' ')[0]})` : '')) : t.readyWait;
   }
 }
 
@@ -365,31 +625,74 @@ function applyLang() {
   $('btnConnect').className = connected ? 'danger' : 'primary';
   $('connText').textContent = connected ? t.online : t.offline;
   $('connLed').className = connected ? 'led on' : 'led';
+  $('roPill').title = t.roTitle;
+  $('lblRo').textContent = hwReadOnlyLatched ? 'PJB RO 🔒' : t.ro;
+  $('btnWake').textContent = t.wakeBtn;
+  $('btnWake').title = t.wakeTitle;
+
   $('tabBtnLog').textContent = t.tabLog;
   $('tabBtnDtc').textContent = t.tabDtc;
+  $('tabBtnCar').textContent = t.tabCar;
+
   $('btnLive').textContent = liveOn ? t.liveStop : t.liveStart;
   $('btnLive').className = liveOn ? 'danger' : 'success';
   $('btnRecord').textContent = recording ? t.recStop : t.recStart;
   $('btnRecord').className = recording ? 'danger' : '';
   $('btnShare').textContent = t.share(csvRows.length);
   $('lblFast').textContent = t.fastLabel;
+  $('lblMass').textContent = t.massLbl;
+
+  $('lblPerfTitle').textContent = t.perfTitle;
+  $('lblMiniPeakHp').textContent = t.miniPeakHp;
+  $('lblChartTitle').textContent = t.chartTitle;
+  $('optChartBoost').textContent = t.optChartBoost;
+  $('optChartMaf').textContent = t.optChartMaf;
+  $('optChartRail').textContent = t.optChartRail;
   $('lblPeakTitle').textContent = t.peakTitle;
   $('btnResetPeak').textContent = t.reset;
-  ['rpm','boost','rail','maf','pedal','speed','iat','ect','load','egr','baro','batt'].forEach(k => {
-    $('lbl_' + k).textContent = t[k];
+  $('btnResetPerf').textContent = t.reset;
+
+  ['rpm','gear','boost','boost_tgt','rail','maf','pedal','speed','iat','ect','amb','fuel_t','load','egr','baro','dpf_s','dpf_p','batt'].forEach(k => {
+    const el = $('lbl_' + k); if (el) el.textContent = t[k];
   });
+  refreshMetricSubs();
+  drawChart();
+
   $('btnScan').textContent = t.scanBtn;
+  $('btnFreeze').textContent = t.ffBtn;
   $('btnClear').textContent = t.clearBtn;
+  $('lblFfTitle').textContent = t.ffTitle;
   $('lblDtcTitle').textContent = t.dtcTitle;
   $('thCode').textContent = t.thCode;
   $('thMod').textContent = t.thMod;
   $('thDesc').textContent = t.thDesc;
-  if (lastResponded.length > 0 || lastDtcs.length > 0) renderDtcs(lastResponded, lastDtcs);
-  else {
-    $('dtcSummary').textContent = t.dtcHint;
-    const empty = $('dtcEmptyText');
-    if (empty) empty.textContent = t.dtcIdle;
-  }
+  $('lblSearchTitle').textContent = t.searchTitle;
+  $('optModAll').textContent = t.optModAll;
+  $('inpDtcQuery').placeholder = t.searchPh;
+  $('btnDtcSearch').textContent = t.searchBtn;
+  if (lastFfSnapshot) renderFreezeFrame(lastFfSnapshot);
+  renderDtcState();
+  renderSearchResults();
+
+  $('btnReadVin').textContent = t.btnReadVin;
+  $('btnReadIdent').textContent = t.btnReadIdent;
+  $('btnReadCc').textContent = t.btnReadCc;
+  $('lblVehTitle').textContent = t.vehTitle;
+  $('lblKvModel').textContent = t.kvModel;
+  $('lblKvYearEng').textContent = t.kvYearEng;
+  $('lblIdentTitle').textContent = t.identTitle;
+  $('thIdMod').textContent = t.thIdMod;
+  $('thIdBus').textContent = t.thIdBus;
+  $('thIdPn').textContent = t.thIdPn;
+  $('thIdSw').textContent = t.thIdSw;
+  $('lblCcTitle').textContent = t.ccTitle;
+  $('inpCcFilter').placeholder = t.ccFilterPh;
+  $('thCcByte').textContent = t.thCcByte;
+  $('thCcParam').textContent = t.thCcParam;
+  $('thCcVal').textContent = t.thCcVal;
+  renderIdentState();
+  renderCcState();
+  refreshActivityText();
 }
 
 function setConnectedState(isConn, voltage, fwVer = '') {
@@ -397,53 +700,133 @@ function setConnectedState(isConn, voltage, fwVer = '') {
   currentFw = isConn ? (fwVer || currentFw || '') : '';
   if (voltage && voltage > 0) $('kl30Text').textContent = Number(voltage).toFixed(1) + ' V';
   else if (!connected) $('kl30Text').textContent = '-- V';
-  const fwTag = currentFw ? ` (${currentFw.split(' ')[0]})` : '';
-  $('activity').textContent = connected ? (tr().readyConn + fwTag) : tr().readyWait;
+  activityMode = 'status';
   applyLang();
 }
 
 async function refreshStatus() {
   const res = await api('status');
   if (res && res.success) {
-    if (!res.connected && liveOn) {
-      liveOn = false;
-      if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
-    }
+    if (!res.connected && liveOn) { liveOn = false; if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; } syncWakeLock(); }
+    syncReadOnly(!!res.readOnlySession, !!res.hardwareReadOnlyLatched);
     setConnectedState(res.connected, res.voltage, res.fwVersion || '');
   }
 }
-
-window.onUsbStateChanged = function() {
-  refreshStatus();
-};
+window.onUsbStateChanged = refreshStatus;
 
 function switchTab(tab) {
-  const isLog = tab === 'log';
-  $('viewLog').hidden = !isLog;
-  $('viewDtc').hidden = isLog;
-  $('tabBtnLog').setAttribute('aria-selected', isLog ? 'true' : 'false');
-  $('tabBtnDtc').setAttribute('aria-selected', isLog ? 'false' : 'true');
-}
-
-function updatePeak(key, val, elId, fmt) {
-  if (val === null || val === undefined || Number.isNaN(val)) return;
-  if (peaks[key] === null || val > peaks[key]) {
-    peaks[key] = val;
-    $(elId).textContent = fmt(val);
-  }
+  $('viewLog').hidden = (tab !== 'log');
+  $('viewDtc').hidden = (tab !== 'dtc');
+  $('viewCar').hidden = (tab !== 'car');
+  $('tabBtnLog').setAttribute('aria-selected', tab === 'log');
+  $('tabBtnDtc').setAttribute('aria-selected', tab === 'dtc');
+  $('tabBtnCar').setAttribute('aria-selected', tab === 'car');
+  if (tab === 'log') drawChart();
 }
 
 function resetPeaks() {
   peaks = { boost: null, rail: null, maf: null, iat: null };
-  $('pkBoost').textContent = '--';
-  $('pkRail').textContent = '--';
-  $('pkMaf').textContent = '--';
-  $('pkIat').textContent = '--';
+  ['pkBoost','pkRail','pkMaf','pkIat'].forEach(id => $(id).textContent = '--');
+}
+
+function resetPerf() {
+  perf = { t0: null, t60: null, t80: null, t100: null, t120: null, best0_100: null, best60_100: null, best80_120: null, peakHp: 0, peakNm: 0, prevSpd: null, prevTs: null };
+  $('perf0_100').textContent = '--'; $('perf60_100').textContent = '--'; $('perf80_120').textContent = '--'; $('perfPeakHp').textContent = '--';
+  refreshMetricSubs();
+}
+
+function updatePerf(spdCal, rpm, nowMs) {
+  let estHp = null, estNm = null;
+  if (perf.prevSpd !== null && perf.prevTs !== null && spdCal !== null) {
+    const dt = (nowMs - perf.prevTs) / 1000.0;
+    if (dt >= 0.03 && dt <= 1.0) {
+      const v0 = perf.prevSpd / 3.6, v1 = spdCal / 3.6;
+      const cross = th => {
+        if (perf.prevSpd < th && spdCal >= th) {
+          return perf.prevTs + ((th - perf.prevSpd) / (spdCal - perf.prevSpd)) * (nowMs - perf.prevTs);
+        }
+        return null;
+      };
+      if (spdCal < 2.0) { perf.t0 = null; perf.t60 = null; perf.t80 = null; perf.t100 = null; perf.t120 = null; }
+      if (perf.prevSpd < 1.5 && spdCal >= 1.5) perf.t0 = nowMs;
+      const c60 = cross(60); if (c60) perf.t60 = c60;
+      const c80 = cross(80); if (c80) perf.t80 = c80;
+      const c100 = cross(100);
+      if (c100) {
+        if (perf.t0) {
+          const s = (c100 - perf.t0) / 1000.0;
+          if (s > 3.5 && s < 25 && (perf.best0_100 === null || s < perf.best0_100)) { perf.best0_100 = s; $('perf0_100').textContent = s.toFixed(2) + 's'; }
+        }
+        if (perf.t60) {
+          const s = (c100 - perf.t60) / 1000.0;
+          if (s > 1.5 && s < 20 && (perf.best60_100 === null || s < perf.best60_100)) { perf.best60_100 = s; $('perf60_100').textContent = s.toFixed(2) + 's'; }
+        }
+      }
+      const c120 = cross(120);
+      if (c120 && perf.t80) {
+        const s = (c120 - perf.t80) / 1000.0;
+        if (s > 1.5 && s < 25 && (perf.best80_120 === null || s < perf.best80_120)) { perf.best80_120 = s; $('perf80_120').textContent = s.toFixed(2) + 's'; }
+      }
+      const acc = (v1 - v0) / dt;
+      if (acc > 0.25 && v1 > 8 && rpm && rpm > 1400) {
+        const m = Math.max(900, Math.min(2600, parseFloat($('inpMass').value) || 1460));
+        const fAero = 0.5 * 1.225 * 0.68 * v1 * v1;
+        const fRoll = m * 9.81 * 0.012;
+        const fTotal = m * acc * 1.07 + fAero + fRoll;
+        const pKw = (fTotal * v1) / 1000.0 / 0.88;
+        const hp = pKw * 1.34102;
+        if (hp > 15 && hp < 320) {
+          estHp = hp;
+          estNm = (hp * 7023.5) / rpm;
+          if (hp > perf.peakHp) { perf.peakHp = hp; $('perfPeakHp').textContent = hp.toFixed(0) + ' HP'; }
+          if (estNm > perf.peakNm) perf.peakNm = estNm;
+        }
+      }
+    }
+  }
+  perf.prevSpd = spdCal; perf.prevTs = nowMs;
+  return { estHp, estNm };
+}
+
+function drawChart() {
+  const cv = $('liveChart');
+  if (!cv) return;
+  const t = tr();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = cv.clientWidth || 320, h = cv.clientHeight || 112;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { const y = (h / 4) * i; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+  const mode = $('selChartMode').value;
+  let kA, kB, minA, maxA, minB, maxB, lblA, lblB;
+  if (mode === 'boost') { kA='bAct'; kB='bTgt'; minA=-0.2; maxA=1.8; minB=-0.2; maxB=1.8; lblA=t.legActual; lblB=t.legTarget; }
+  else if (mode === 'maf') { kA='rpm'; kB='maf'; minA=500; maxA=4800; minB=0; maxB=1200; lblA=t.legRpm; lblB=t.legMaf; }
+  else { kA='rail'; kB='pedal'; minA=0; maxA=1750; minB=0; maxB=100; lblA=t.legRail; lblB=t.legPedal; }
+  $('legA').textContent = lblA; $('legB').textContent = lblB;
+  if (chartBuf.length < 2) return;
+
+  const drawSeries = (key, minV, maxV, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    let started = false;
+    chartBuf.forEach((pt, idx) => {
+      const v = pt[key];
+      if (v === null || v === undefined) { started = false; return; }
+      const x = (idx / Math.max(1, 119)) * w;
+      const y = h - 4 - ((Math.max(minV, Math.min(maxV, v)) - minV) / (maxV - minV)) * (h - 8);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+  drawSeries(kB, minB, maxB, '#f59e0b');
+  drawSeries(kA, minA, maxA, '#38bdf8');
 }
 
 function setVal(id, v, fixed = null) {
-  const el = $(id);
-  if (!el) return;
+  const el = $(id); if (!el) return;
   if (v === null || v === undefined) { el.textContent = '--'; return; }
   el.textContent = fixed !== null ? Number(v).toFixed(fixed) : String(v);
 }
@@ -455,196 +838,275 @@ async function pollLoop() {
   if (!liveOn) return;
   if (res && res.success && res.metrics) {
     const m = res.metrics;
+    const spd = (m.speed_kmh !== null && m.speed_kmh !== undefined) ? Number(m.speed_kmh) : null;
+    const pwr = updatePerf(spd, m.rpm, Date.now());
+    lastLiveMetrics = m;
+    lastLivePwr = pwr;
+
     setVal('val_rpm', m.rpm);
+    setVal('val_gear_engaged', m.gear_engaged || '--');
     setVal('val_boost_rel_bar', m.boost_rel_bar, 2);
-    $('sub_boost').textContent = tr().absLbl(m.boost_abs_mbar !== null && m.boost_abs_mbar !== undefined ? m.boost_abs_mbar : '--');
+    setVal('val_boost_target_bar', m.boost_target_bar, 2);
+    refreshMetricSubs();
     setVal('val_rail_bar', m.rail_bar, 1);
     setVal('val_maf_mg_str', m.maf_mg_str, 1);
-    $('sub_maf').textContent = `${m.maf_gps !== null && m.maf_gps !== undefined ? Number(m.maf_gps).toFixed(2) : '--'} g/s · 0x10 / 22 0010`;
+    $('sub_maf').textContent = `${m.maf_gps !== null && m.maf_gps !== undefined ? Number(m.maf_gps).toFixed(2) : '--'} g/s`;
     setVal('val_pedal_pos', m.pedal_pos, 1);
     setVal('val_speed_kmh', m.speed_kmh);
     setVal('val_intake_temp', m.intake_temp);
     setVal('val_coolant_temp', m.coolant_temp);
+    setVal('val_ambient_temp', m.ambient_temp, 1);
+    setVal('val_fuel_temp', m.fuel_temp, 1);
     setVal('val_engine_load', m.engine_load, 1);
     setVal('val_egr_pct', m.egr_pct, 1);
     setVal('val_baro_mbar', m.baro_mbar);
+    setVal('val_dpf_soot_g', m.dpf_soot_g, 1);
+    setVal('val_dpf_diff_hpa', m.dpf_diff_hpa);
+    $('sub_dpf_t').textContent = `EGT: ${m.dpf_temp_c ?? '--'} °C`;
     setVal('val_battery_voltage', m.battery_voltage, 1);
     if (m.battery_voltage) $('kl30Text').textContent = Number(m.battery_voltage).toFixed(1) + ' V';
 
-    updatePeak('boost', m.boost_rel_bar, 'pkBoost', v => v.toFixed(2));
-    updatePeak('rail', m.rail_bar, 'pkRail', v => v.toFixed(0));
-    updatePeak('maf', m.maf_mg_str, 'pkMaf', v => v.toFixed(0));
-    updatePeak('iat', m.intake_temp, 'pkIat', v => v + '°');
+    const upPk = (k, v, id, f) => { if (v !== null && v !== undefined && (peaks[k] === null || v > peaks[k])) { peaks[k] = v; $(id).textContent = f(v); } };
+    upPk('boost', m.boost_rel_bar, 'pkBoost', v => v.toFixed(2));
+    upPk('rail', m.rail_bar, 'pkRail', v => v.toFixed(0));
+    upPk('maf', m.maf_mg_str, 'pkMaf', v => v.toFixed(0));
+    upPk('iat', m.intake_temp, 'pkIat', v => v + '°');
+
+    chartBuf.push({ bAct: m.boost_rel_bar, bTgt: m.boost_target_bar, rpm: m.rpm, maf: m.maf_mg_str, rail: m.rail_bar, pedal: m.pedal_pos });
+    if (chartBuf.length > 120) chartBuf.shift();
+    if (!$('viewLog').hidden) drawChart();
 
     const pMs = res.poll_ms || 0;
-    const hz = pMs > 0 ? (1000 / Math.max(pMs, fastMode ? 50 : 250)).toFixed(1) : '--';
+    const hz = pMs > 0 ? (1000 / Math.max(pMs, fastMode ? 45 : 220)).toFixed(1) : '--';
     $('pollBadge').textContent = `${pMs} ms · ${hz} Hz`;
 
     if (recording) {
       if (!csvStartMs) csvStartMs = Date.now();
       const v = x => (x === null || x === undefined) ? '' : x;
       csvRows.push([
-        new Date().toISOString(),
-        Date.now() - csvStartMs,
-        pMs,
-        res.mode || (fastMode ? 'tuning' : 'full'),
-        v(m.rpm), v(m.speed_kmh), v(m.pedal_pos),
-        v(m.boost_rel_bar), v(m.boost_abs_mbar), v(m.baro_mbar),
+        new Date().toISOString(), Date.now() - csvStartMs, pMs, res.mode || (fastMode ? 'tuning' : 'full'),
+        v(m.rpm), v(m.speed_kmh), v(m.gear_engaged), v(m.pedal_pos),
+        v(m.boost_rel_bar), v(m.boost_target_bar), v(m.boost_abs_mbar), v(m.boost_target), v(m.boost_err_mbar), v(m.baro_mbar),
         v(m.rail_bar), v(m.maf_gps), v(m.maf_mg_str),
-        v(m.intake_temp), v(m.coolant_temp), v(m.engine_load),
-        v(m.egr_pct), v(m.battery_voltage)
+        v(m.intake_temp), v(m.coolant_temp), v(m.ambient_temp), v(m.fuel_temp),
+        v(m.engine_load), v(m.egr_pct), v(m.dpf_soot_g), v(m.dpf_diff_hpa), v(m.dpf_temp_c), v(m.battery_voltage),
+        pwr.estHp ? pwr.estHp.toFixed(1) : ''
       ].join(','));
       $('btnShare').textContent = tr().share(csvRows.length);
       $('btnShare').disabled = false;
     }
   } else if (res && !res.success) {
-    if (res.connected === false) {
-      liveOn = false;
-      if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
-      setConnectedState(false, 0, '');
-    }
-    $('activity').textContent = '⚠ ' + (res.error || (lang === 'tr' ? 'Hata' : 'Error'));
+    if (res.connected === false) { liveOn = false; if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; } setConnectedState(false, 0, ''); syncWakeLock(); }
+    activityMode = 'custom';
+    $('activity').textContent = '⚠ ' + (res.error || tr().errGeneric);
   }
-  if (liveOn) liveTimer = setTimeout(pollLoop, fastMode ? 25 : 220);
+  if (liveOn) liveTimer = setTimeout(pollLoop, fastMode ? 20 : 220);
 }
 
 function toggleLive(forceOn = null) {
-  if (!connected && forceOn !== false) {
-    alert(tr().notConnAlert);
-    return;
-  }
+  if (!connected && forceOn !== false) { alert(tr().notConnAlert); return; }
   liveOn = forceOn !== null ? forceOn : !liveOn;
   if (liveTimer) { clearTimeout(liveTimer); liveTimer = null; }
-  applyLang();
+  syncWakeLock(); applyLang();
   if (liveOn) pollLoop();
 }
 
 function renderDtcs(responded, dtcs) {
-  lastResponded = responded || [];
-  lastDtcs = dtcs || [];
+  const t = tr();
+  lastResponded = responded || []; lastDtcs = dtcs || [];
+  dtcState = 'scanned';
   $('dtcCountBadge').textContent = `${lastDtcs.length} DTC`;
   const faultMods = new Set(lastDtcs.map(d => d.module));
-  let sumHtml = `<strong>${lang === 'tr' ? 'Yanıt veren modüller' : 'Responded modules'}: ${lastResponded.length}</strong>`;
+  let sumHtml = `<strong>${escapeHtml(t.respondedMods)}: ${lastResponded.length}</strong>`;
   if (lastResponded.length > 0) {
     sumHtml += '<div class="mod-chips">';
-    lastResponded.forEach(m => {
-      sumHtml += `<span class="mod-chip${faultMods.has(m) ? ' fault' : ''}">${m}</span>`;
-    });
+    lastResponded.forEach(m => { sumHtml += `<span class="mod-chip${faultMods.has(m) ? ' fault' : ''}">${escapeHtml(m)}</span>`; });
     sumHtml += '</div>';
   }
   $('dtcSummary').innerHTML = sumHtml;
-
-  const tbody = $('dtcBody');
-  tbody.innerHTML = '';
-  if (lastDtcs.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" class="empty-ok">${tr().dtcNone}</td></tr>`;
-    return;
-  }
+  const tbody = $('dtcBody'); tbody.innerHTML = '';
+  if (lastDtcs.length === 0) { tbody.innerHTML = `<tr><td colspan="3" class="empty-ok">${escapeHtml(t.dtcNone)}</td></tr>`; return; }
   lastDtcs.forEach(d => {
-    const trEl = document.createElement('tr');
+    const row = document.createElement('tr');
     const desc = lang === 'tr' ? (d.descTr || d.descEn || d.code) : (d.descEn || d.descTr || d.code);
-    trEl.innerHTML = `<td class="dtc-code">${d.code}</td><td class="dtc-mod">${d.module}</td><td>${desc}</td>`;
-    tbody.appendChild(trEl);
+    row.innerHTML = `<td class="dtc-code">${escapeHtml(d.code)}</td><td class="dtc-mod">${escapeHtml(d.module)}</td><td>${escapeHtml(desc)}</td>`;
+    tbody.appendChild(row);
   });
 }
 
+function renderCarConfigRows(rows) {
+  const q = ($('inpCcFilter').value || '').trim().toLowerCase();
+  const tbody = $('ccBody'); tbody.innerHTML = '';
+  const filtered = (rows || []).filter(r => {
+    if (!q) return true;
+    return `${r.byte} ${r.cpuAddr} ${r.nameTr} ${r.nameEn} ${r.valueTr} ${r.valueEn}`.toLowerCase().includes(q);
+  });
+  if (filtered.length === 0) { tbody.innerHTML = `<tr><td colspan="3" class="empty-idle">${escapeHtml(tr().noMatch)}</td></tr>`; return; }
+  filtered.forEach(r => {
+    const row = document.createElement('tr');
+    const nm = lang === 'tr' ? r.nameTr : r.nameEn;
+    const vl = lang === 'tr' ? r.valueTr : r.valueEn;
+    const crit = r.criticalHw ? '<span class="badge-crit">HW</span>' : '';
+    row.innerHTML = `<td class="mono"><strong>[${String(r.byte).padStart(2,'0')}]</strong><br><span style="font-size:9.5px;color:#64748b">${escapeHtml(r.cpuAddr)}</span></td><td>${escapeHtml(nm)}${crit}</td><td><strong>${escapeHtml(vl)}</strong><br><span class="mono" style="font-size:10px;color:#64748b">${escapeHtml(r.hex)} (${r.value})</span></td>`;
+    tbody.appendChild(row);
+  });
+}
+
+// Event Wiring
 $('btnConnect').addEventListener('click', async () => {
   if (connected) {
-    toggleLive(false);
-    recording = false;
-    await api('disconnect', {});
-    setConnectedState(false, 0);
+    toggleLive(false); recording = false; syncWakeLock();
+    await api('disconnect');
+    syncReadOnly(false, false); setConnectedState(false, 0);
   } else {
-    $('activity').textContent = lang === 'tr' ? 'Teensy bağlanıyor...' : 'Connecting Teensy...';
-    const res = await api('connect', {});
-    if (res && res.success) {
-      setConnectedState(true, res.voltage, res.fwVersion || '');
-    } else {
-      setConnectedState(false, 0);
-      alert((res && res.error) ? res.error : (lang === 'tr' ? 'Bağlantı hatası' : 'Connection error'));
-    }
+    activityMode = 'custom';
+    $('activity').textContent = tr().connecting;
+    const res = await api('connect', { readOnly: $('cbReadOnly').checked });
+    if (res && res.success) setConnectedState(true, res.voltage, res.fwVersion || '');
+    else { setConnectedState(false, 0); alert((res && res.error) || tr().errGeneric); }
   }
 });
 
-$('langSelect').addEventListener('change', e => {
-  lang = e.target.value;
+$('cbReadOnly').addEventListener('change', async () => {
+  const want = $('cbReadOnly').checked;
+  const res = await api('set_readonly', { readOnly: want });
+  if (res && res.success) syncReadOnly(!!res.readOnlySession, !!res.hardwareReadOnlyLatched);
+  else { syncReadOnly(true, true); if (res && res.error) alert(res.error); }
   applyLang();
 });
 
+$('btnWake').addEventListener('click', () => { wakeManual = !wakeManual; syncWakeLock(); });
+$('langSelect').addEventListener('change', e => { lang = e.target.value; applyLang(); });
 $('tabBtnLog').addEventListener('click', () => switchTab('log'));
 $('tabBtnDtc').addEventListener('click', () => switchTab('dtc'));
+$('tabBtnCar').addEventListener('click', () => switchTab('car'));
 $('btnLive').addEventListener('click', () => toggleLive());
 $('btnResetPeak').addEventListener('click', resetPeaks);
+$('btnResetPerf').addEventListener('click', resetPerf);
+$('selChartMode').addEventListener('change', drawChart);
 
 $('btnRecord').addEventListener('click', () => {
-  if (!recording && !connected) {
-    alert(tr().notConnAlert);
-    return;
-  }
+  if (!recording && !connected) { alert(tr().notConnAlert); return; }
   recording = !recording;
-  if (recording) {
-    csvRows = [];
-    csvStartMs = Date.now();
-    resetPeaks();
-    if (!liveOn) toggleLive(true);
-    $('activity').textContent = lang === 'tr' ? '● CSV kaydı aktif...' : '● CSV recording active...';
-  } else {
-    $('activity').textContent = lang === 'tr' ? `CSV durduruldu (${csvRows.length} satır)` : `CSV stopped (${csvRows.length} rows)`;
-  }
-  applyLang();
+  if (recording) { csvRows = []; csvStartMs = Date.now(); resetPeaks(); if (!liveOn) toggleLive(true); }
+  syncWakeLock(); applyLang();
 });
 
 $('btnShare').addEventListener('click', () => {
   if (csvRows.length === 0) return;
-  const header = 'time,elapsed_ms,poll_ms,mode,rpm,speed_kmh,pedal_pos,boost_rel_bar,boost_abs_mbar,baro_mbar,rail_bar,maf_gps,maf_mg_str,iat_c,ect_c,engine_load,egr_pct,batt_v\n';
+  const header = 'time,elapsed_ms,poll_ms,mode,rpm,speed_kmh,gear,pedal_pos,boost_rel_bar,boost_target_bar,boost_abs_mbar,boost_target_mbar,boost_err_mbar,baro_mbar,rail_bar,maf_gps,maf_mg_str,iat_c,ect_c,ambient_c,fuel_temp_c,engine_load,egr_pct,dpf_soot_g,dpf_diff_hpa,dpf_temp_c,batt_v,est_hp\n';
   const csv = header + csvRows.join('\n') + '\n';
-  const fileName = `Volvo_16D_Log_${Date.now()}.csv`;
-  if (window.AndroidBridge && typeof window.AndroidBridge.saveCsv === 'function') {
-    window.AndroidBridge.saveCsv(fileName, csv);
-  }
+  const fn = `Volvo_16D_Log_${Date.now()}.csv`;
+  if (window.AndroidBridge && window.AndroidBridge.saveCsv) window.AndroidBridge.saveCsv(fn, csv);
 });
 
 $('btnScan').addEventListener('click', async () => {
   if (!connected) { alert(tr().notConnAlert); return; }
-  const wasLive = liveOn;
-  if (liveOn) toggleLive(false);
-  $('btnScan').disabled = true;
-  $('btnClear').disabled = true;
-  $('dtcSummary').textContent = tr().scanning;
-  $('activity').textContent = tr().scanning;
-  const res = await api('scan', {});
-  $('btnScan').disabled = false;
-  $('btnClear').disabled = false;
+  const wasLive = liveOn; if (liveOn) toggleLive(false);
+  $('btnScan').disabled = true; $('btnClear').disabled = true;
+  dtcState = 'scanning'; renderDtcState();
+  const res = await api('scan');
+  $('btnScan').disabled = false; $('btnClear').disabled = readOnlySession;
   if (res && res.success) {
     renderDtcs(res.respondedModules || [], res.dtcs || []);
-    $('activity').textContent = `${(res.respondedModules || []).length} ${lang === 'tr' ? 'modül' : 'modules'} · ${(res.dtcs || []).length} DTC`;
+    activityMode = 'scan';
+    refreshActivityText();
   } else {
-    $('dtcSummary').textContent = (res && res.error) ? res.error : 'Scan error';
+    dtcState = 'error';
+    $('dtcSummary').textContent = (res && res.error) || tr().errGeneric;
   }
+  if (wasLive) toggleLive(true);
+});
+
+$('btnFreeze').addEventListener('click', async () => {
+  if (!connected) { alert(tr().notConnAlert); return; }
+  const wasLive = liveOn; if (liveOn) toggleLive(false);
+  const res = await api('freeze_frame');
+  if (res && res.success && res.snapshot) {
+    lastFfSnapshot = res.snapshot;
+    renderFreezeFrame(lastFfSnapshot);
+  } else alert((res && res.error) || tr().noFreezeFrame);
   if (wasLive) toggleLive(true);
 });
 
 $('btnClear').addEventListener('click', async () => {
   if (!connected) { alert(tr().notConnAlert); return; }
+  if (readOnlySession) { alert(tr().roLockedAlert); return; }
   if (!confirm(tr().confirmClear)) return;
   if (liveOn) toggleLive(false);
-  $('btnScan').disabled = true;
-  $('btnClear').disabled = true;
-  $('dtcSummary').textContent = tr().clearing;
-  $('activity').textContent = tr().clearing;
-  const res = await api('clear_dtc', {});
-  $('btnScan').disabled = false;
-  $('btnClear').disabled = false;
+  $('btnScan').disabled = true; $('btnClear').disabled = true;
+  const res = await api('clear_dtc');
+  $('btnScan').disabled = false; $('btnClear').disabled = readOnlySession;
   if (res && res.success) {
-    const mods = res.clearedModules || [];
+    lastClearedMods = res.clearedModules || [];
     lastDtcs = [];
-    $('dtcCountBadge').textContent = '0 DTC';
-    $('dtcSummary').innerHTML = `<strong>${lang === 'tr' ? 'Silinen modüller' : 'Cleared modules'} (${mods.length}):</strong> ${mods.join(', ')}`;
-    $('dtcBody').innerHTML = `<tr><td colspan="3" class="empty-ok">${lang === 'tr' ? 'Arıza kodları silindi. Doğrulamak için tekrar tarayın.' : 'DTCs cleared. Re-scan to verify.'}</td></tr>`;
-    $('activity').textContent = lang === 'tr' ? `DTC silindi (${mods.length} modül)` : `DTCs cleared (${mods.length} modules)`;
+    dtcState = 'cleared';
+    renderDtcState();
   } else {
-    $('dtcSummary').textContent = (res && res.error) ? res.error : 'Clear error';
+    dtcState = 'error';
+    $('dtcSummary').textContent = (res && res.error) || tr().errGeneric;
   }
+});
+
+async function runDtcSearch() {
+  const res = await api('lookup_dtc', { query: $('inpDtcQuery').value, module: $('dtcModFilter').value, limit: 40 });
+  lastSearchResults = (res && res.success && Array.isArray(res.results)) ? res.results : [];
+  renderSearchResults();
+}
+$('btnDtcSearch').addEventListener('click', runDtcSearch);
+$('inpDtcQuery').addEventListener('keydown', e => { if (e.key === 'Enter') runDtcSearch(); });
+
+$('btnReadVin').addEventListener('click', async () => {
+  if (!connected) { alert(tr().notConnAlert); return; }
+  const wasLive = liveOn; if (liveOn) toggleLive(false);
+  const res = await api('vehicle_info');
+  if (res && res.success) {
+    $('vVin').textContent = res.vin || '--';
+    $('vModel').textContent = res.model || '--';
+    $('vYearEng').textContent = `${res.year || '--'} · ${res.engine || '--'}`;
+    $('vehPlatBadge').textContent = res.platform || '--';
+  } else alert((res && res.error) || tr().vinReadFailed);
+  if (wasLive) toggleLive(true);
+});
+
+$('btnReadIdent').addEventListener('click', async () => {
+  if (!connected) { alert(tr().notConnAlert); return; }
+  const wasLive = liveOn; if (liveOn) toggleLive(false);
+  identState = 'reading'; renderIdentState();
+  const res = await api('read_ident');
+  if (res && res.success && Array.isArray(res.modules)) {
+    lastIdentModules = res.modules;
+    identState = 'loaded';
+  } else {
+    identErrMsg = (res && res.error) || tr().errGeneric;
+    identState = 'error';
+  }
+  renderIdentState();
+  if (wasLive) toggleLive(true);
+});
+
+$('btnReadCc').addEventListener('click', async () => {
+  if (!connected) { alert(tr().notConnAlert); return; }
+  const wasLive = liveOn; if (liveOn) toggleLive(false);
+  ccState = 'reading'; renderCcState();
+  const res = await api('read_carconfig');
+  if (res && res.success) {
+    lastCcData = res;
+    ccState = 'loaded';
+    $('ccBadge').innerHTML = `${escapeHtml(res.checksumHex)} ${res.checksumValid ? '<span class="badge-ok">OK</span>' : '<span class="badge-ro">BAD</span>'}`;
+    $('btnShareCc').disabled = false;
+  } else {
+    ccErrMsg = (res && res.error) || tr().ccReadFailed;
+    ccState = 'error';
+  }
+  renderCcState();
+  if (wasLive) toggleLive(true);
+});
+$('inpCcFilter').addEventListener('input', () => { if (lastCcData) renderCarConfigRows(lastCcData.rows || []); });
+$('btnShareCc').addEventListener('click', () => {
+  if (!lastCcData) return;
+  const fn = `Volvo_P1_CarConfig_${Date.now()}.json`;
+  if (window.AndroidBridge && window.AndroidBridge.saveFile) window.AndroidBridge.saveFile(fn, 'application/json', JSON.stringify(lastCcData, null, 2));
 });
 
 applyLang();
